@@ -411,6 +411,31 @@ describe('OperationHistoryPage (frame 6, B5, D45)', () => {
       expect(TestBed.inject(Router).url).toBe('/carteiras/p1/operacoes/o8/editar');
     });
 
+    it('shows a card per operation below 768 px, with the quantity by class and the icon actions (frame 6, mobile)', async () => {
+      await open();
+
+      // The table is hidden below md and the cards from md: jsdom applies no CSS, so the class is the breakpoint.
+      const cards = [...element.querySelectorAll('ul.md\\:hidden > li')];
+      expect(cards.map(text)).toEqual([
+        'BO Compra BOVA11 28/10/2026 20 × R$ 118,30 · custos R$ 3,00 Rico',
+        'BT Compra BTC 29/07/2026 0,0125 × R$ 328.000,00 · custos R$ 0,00 XP Investimentos',
+        'MX Venda MXRF11 22/05/2026 50 × R$ 9,88 · custos R$ 0,40 XP Investimentos',
+        'TE Compra Tesouro IPCA+ 2035 02/03/2026 0,52 × R$ 3.846,15 · custos R$ 0,00 XP Investimentos',
+      ]);
+      expect(
+        [...cards[2].querySelectorAll('button')].map((b) => b.getAttribute('aria-label')),
+      ).toEqual([
+        'Editar operação de 22/05/2026, MXRF11',
+        'Excluir operação de 22/05/2026, MXRF11',
+      ]);
+
+      cards[2].querySelector<HTMLButtonElement>('button[aria-label^="Excluir"]')!.click();
+      await settle();
+      expect(text(element.querySelector('app-confirm-dialog h2'))).toBe(
+        'Excluir a venda de 22/05/2026?',
+      );
+    });
+
     it('deletes after the confirmation and loads the list again', async () => {
       await open();
       const { dialog, confirm } = await confirmDeletion('Excluir operação de 22/05/2026, MXRF11');
