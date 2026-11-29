@@ -294,7 +294,8 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'FIIs · 8,9% da carteira',
     ]);
     const rows = [...table.querySelectorAll('tbody tr:not(:first-child)')].map(text);
-    // Fixed income and crypto go by their cost: "pelo custo" and "sem cotação", without ⓘ (D55, microcopy 13.5).
+    // Fixed income and crypto go by their cost: market value "pelo custo" with its ⓘ, "sem cotação" without ⓘ (D55,
+    // microcopy 13.5).
     expect(rows).toEqual([
       'IT ITSA4 Ação 300 R$ 9,87 ⓘ R$ 2.961,00 ⓘ R$ 0,00 ⓘ R$ 3.135,00 ⓘ + 5,9% ⓘ 18,7% ⓘ',
       'PE PETR4 Ação 100 R$ 32,03 ⓘ R$ 3.203,27 ⓘ + R$ 293,47 ⓘ R$ 3.520,00 ⓘ + 9,9% ⓘ 21,0% ⓘ',
@@ -303,7 +304,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'TE Tesouro IPCA+ 2035 Renda fixa 0,52 R$ 3.846,15 ⓘ R$ 2.000,00 ⓘ R$ 0,00 ⓘ R$ 2.000,00 ⓘ pelo custo sem cotação 11,9% ⓘ',
       'MX MXRF11 FII 150 R$ 10,12 ⓘ R$ 1.518,00 ⓘ − R$ 12,40 ⓘ R$ 1.492,50 ⓘ − 1,7% ⓘ 8,9% ⓘ',
     ]);
-    // B13: the ⓘ of each value is named by its label and the asset (microcopy, sections 1 and 13.4).
+    // B13: the ⓘ of each value is named by its label (microcopy, section 1); "sem cotação" has none (13.5).
     const btc = table.querySelectorAll('tbody tr')[4];
     expect([...btc.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'Como foi calculado: Preço médio (PM)',
@@ -312,7 +313,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'Como foi calculado: Valor de mercado (pelo custo)',
       'Como foi calculado: % da carteira',
     ]);
-    expect(text(table.querySelector('tfoot'))).toBe('Total R$ 16.151,27 R$ 16.743,50 100%');
+    expect(text(table.querySelector('tfoot'))).toBe('Total R$ 16.151,27 R$ 16.743,50 ⓘ 100%');
     expect(element.querySelector('app-asset-avatar')?.getAttribute('aria-hidden')).toBe('true');
   });
 

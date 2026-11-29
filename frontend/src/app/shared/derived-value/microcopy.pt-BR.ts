@@ -4,13 +4,13 @@ import { FormulaCode } from '../../api/models';
 // and input `name`), 4 (edge cases), 9 (Resumo da operação) and 13 (S1+, D64). The only place these texts live:
 // templates never write them (D26).
 
-/** Notes after the Explicação (microcopy, 13.3): no dividends (P), closes not adjusted for splits (E). */
+/** Notes after the Explicação (microcopy, 13.3): no dividends (P), closes not adjusted for splits nor reverse splits (E). */
 export type FormulaNote = 'P' | 'E';
 /** Footers of 13.3; without one, the footer of section 2. */
 export type FormulaFooter = 'C' | 'U' | 'A' | 'B' | 'I';
 
 export interface FormulaText {
-  /** Rótulo, next to the number and in the aria-label of the ⓘ; `{group}` = the class, the sector or the ticker. */
+  /** Rótulo, next to the number and in the aria-label of the ⓘ; `{group}` = the class, the sector or the asset. */
   label: string;
   /** Column "De" of 13.4, for the links "Ver cálculo {of}": "do preço médio", "da variação do dia". */
   of: string;

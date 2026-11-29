@@ -60,7 +60,10 @@ export function detailSubtitle(
   return summary?.marketData ? `${line} · ${closeLine(summary.marketData.closeDate, true)}` : line;
 }
 
-/** Caption of a return indicator: "Desde 05/01/2026 · CDI no período + 11,52%" (handoff, S1+). */
+/**
+ * Caption of a return indicator: "Desde 05/01/2026 · CDI no período + 11,52%", or "{from} a {to} · …" for the 12
+ * months (handoff, S1+).
+ */
 export function returnCaption(comparison: ReturnComparison, total: boolean): string {
   const period = total
     ? `Desde ${formatDate(comparison.from)}`
@@ -468,10 +471,12 @@ interface Detail {
                           <td class="px-3 py-3 text-right">
                             {{ money(d.summary.totalCost.value) }}
                           </td>
+                          <!-- The realized profit of the portfolio counts closed positions too: not a sum of these rows. -->
                           <td></td>
-                          <td class="px-3 py-3 text-right">
+                          <td class="whitespace-nowrap px-3 py-3 text-right">
                             @if (d.summary.equity; as equity) {
                               {{ money(equity.value) }}
+                              <app-derived-value-explainer [value]="equity" />
                             }
                           </td>
                           <td></td>
@@ -709,7 +714,8 @@ interface Detail {
       </li>
     </ng-template>
 
-    <!-- Valor de mercado (B8): at cost without quote, with the small label "pelo custo" (D55); "—" when closed. -->
+    <!-- Valor de mercado (B8): at cost without quote, with the small label "pelo custo" (D55; the card says it in its
+         label instead); "—" when closed. -->
     <ng-template #marketValue let-row let-compact="compact">
       @let position = asPosition(row);
       @if (position.marketValue; as value) {
@@ -774,7 +780,7 @@ export class PortfolioDetailPage {
   protected readonly showClosed = signal(false);
   protected readonly byClass = signal(true);
 
-  /** The market blocks (S1+), each with its own call, loading and error; loaded once the portfolio exists. */
+  /** The market blocks (S1+), each with its own call, loading and error; loaded after the screen's calls, only with operations. */
   protected readonly evolution = remote(() => this.service.evolution(this.id));
   protected readonly performance = remote(() => this.service.performance(this.id));
   protected readonly allocation = remote(() => this.service.allocation(this.id));
@@ -804,7 +810,7 @@ export class PortfolioDetailPage {
     const detail = this.detail();
     return detail ? detailSubtitle(detail.portfolio, detail.summary) : '';
   });
-  /** Open positions by class, in the order the API sends them: the class with more holdings first (D63, no sum here). */
+  /** Open positions by class, in the order of the API: the highest market value first (D63, D64a; no sum here). */
   protected readonly groups = computed(() => {
     const open = this.detail()?.positions.filter((p) => p.status === 'OPEN') ?? [];
     return [...new Set(open.map((p) => p.asset.assetType))].map((type) => ({

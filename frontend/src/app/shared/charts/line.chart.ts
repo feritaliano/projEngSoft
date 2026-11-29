@@ -10,7 +10,7 @@ export interface LineSeries {
   color: 1 | 2 | 3 | 4 | 5 | 6;
   /** Decimal strings from the API; null where the series has no value (a gap in the line). */
   values: readonly (string | null)[];
-  /** The same points formatted in pt-BR, for the tooltip. */
+  /** The same points formatted in pt-BR, "—" where the value is null, for the tooltip. */
   shown: readonly string[];
   dashed?: boolean;
   /** Area with 12% opacity (Patrimônio and Cotação). */

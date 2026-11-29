@@ -32,7 +32,7 @@ export interface ExplainedAsset {
 export interface Explained {
   value: DerivedValue;
   asset: ExplainedAsset | null;
-  /** The class or sector of an allocation, for the `{group}` of its labels (microcopy, 13.4). */
+  /** What fills `{group}` in the labels: the class or sector of an allocation, else the asset (microcopy, 13.4). */
   group?: string | null;
 }
 

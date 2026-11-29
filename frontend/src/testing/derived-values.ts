@@ -183,7 +183,8 @@ export const TOTAL_BUY: DerivedValue = {
   ],
 };
 
-// S1+ (D64): market numbers of the same PETR4 at the close of 29/10/2026 (handoff, "Valores dos frames").
+// S1+ (D64): PETR4, "Longo prazo" and the user at the close of 29/10/2026 (handoff, "Valores dos frames"; returns
+// are illustrative there).
 const close = '2026-10-29';
 const market = (
   name: string,
