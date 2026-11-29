@@ -1,30 +1,40 @@
 import { Page, Response, expect, test } from '@playwright/test';
-import { kpi, openLongoPrazo, seriousViolations, signIn } from './support';
+import { kpi, openDataTables, openLongoPrazo, seriousViolations, signIn } from './support';
 
 // S1+ (D64, W5): the List and the Detail with the market numbers, against the real API and the seed, whose quotes and
 // indexes go up to its last trading day (BD-4). The screen is checked against the answers of the API: the front
 // formats, the backend computes (D28). Number() and Intl here are test code, not src/app.
 
+// Intl formats the decimal string itself, as the app does, so a value ending in 5 rounds the same way on both sides.
+const decimal = (value: string) => value as Intl.StringNumericLiteral;
 const money = (value: string) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-    .format(Number(value))
-    .replace(/\s/g, ' ');
-const signedPercent = (value: string, places = 2) => {
-  const text = new Intl.NumberFormat('pt-BR', {
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(decimal(value));
+const signedPercent = (value: string, places = 2) =>
+  `${new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: places,
     maximumFractionDigits: places,
-  }).format(Math.abs(Number(value)));
-  return Number(text.replace(',', '.')) === 0
-    ? `${text}%`
-    : `${Number(value) < 0 ? '−' : '+'} ${text}%`;
-};
+    signDisplay: 'exceptZero',
+  })
+    .format(decimal(value))
+    .replace('+', '+ ')
+    .replace('-', '− ')}%`;
 const date = (iso: string) => iso.split('-').reverse().join('/');
-/** The texts in this order, whatever the whitespace between the elements. */
+/**
+ * The texts in this order, whatever the whitespace between the elements. A RegExp is matched against the raw text
+ * (Playwright normalizes only string expectations), so every space also matches the no-break space of Intl.
+ */
 const seq = (...parts: string[]) =>
-  new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'));
-const json = async (response: Promise<Response>) => (await response).json();
+  new RegExp(
+    parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s')).join('\\s*'),
+  );
+/** The answer of a call, failing with its status (not a timeout) when the API errs. */
+const json = async (response: Promise<Response>) => {
+  const answer = await response;
+  expect(answer.status(), answer.url()).toBe(200);
+  return answer.json();
+};
 const api = (page: Page, path: RegExp) =>
-  page.waitForResponse((r) => path.test(new URL(r.url()).pathname) && r.ok());
+  page.waitForResponse((r) => path.test(new URL(r.url()).pathname));
 
 test('the List shows "Patrimônio somado" and, on each card, the equity and the returns of the API (B8, B10)', async ({
   page,
@@ -36,10 +46,13 @@ test('the List shows "Patrimônio somado" and, on each card, the equity and the 
   const list: { name: string; equity?: { value: string }; returns?: Record<string, never> }[] =
     await json(listResponse);
 
-  await expect(page.getByText(`Patrimônio somado: ${money(totals.equity.value)}`)).toBeVisible();
-  await expect(
-    page.getByText(`fechamento de ${date(totals.marketData.closeDate)} · B3`),
-  ).toBeVisible();
+  await expect(page.getByText('Patrimônio somado:')).toContainText(
+    seq(
+      `Patrimônio somado: ${money(totals.equity.value)}`,
+      'ⓘ',
+      `· fechamento de ${date(totals.marketData.closeDate)} · B3`,
+    ),
+  );
 
   const card = (name: string) =>
     page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
@@ -114,9 +127,9 @@ test('the Detail shows the indicators, the market columns, the allocation and th
   await expect(
     page.getByText(`Desde ${date(total.from)} · CDI no período ${signedPercent(total.cdi.value)}`),
   ).toBeVisible();
-  await expect(
-    page.getByText(/^A carteira começou em \d{2}\/\d{2}\/\d{4}; o valor aparece/),
-  ).toBeVisible();
+  await expect(page.getByText('A carteira começou em')).toContainText(
+    /\d{2}\/\d{2}\/\d{4}; o valor aparece a partir de \d{2}\/\d{2}\/\d{4}\./,
+  );
 
   // Market columns of B8: PETR4 by its close, BTC by its cost ("pelo custo", "sem cotação", D55).
   const table = page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' });
@@ -135,13 +148,13 @@ test('the Detail shows the indicators, the market columns, the allocation and th
     /pelo custo\s*sem cotação/,
   );
   await expect(table.getByRole('row').filter({ hasText: /^\s*Total/ })).toContainText(
-    seq(money(summary.equity.value), '100%'),
+    seq(money(summary.equity.value), 'ⓘ', '100%'),
   );
   const stocks = allocation.byClass.find((c: { assetType: string }) => c.assetType === 'STOCK');
   const stocksShare = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  }).format(Number(stocks.percent.value));
+  }).format(decimal(stocks.percent.value));
   await expect(table.getByRole('rowgroup').filter({ hasText: 'Ações ·' }).first()).toContainText(
     `Ações · ${stocksShare}% da carteira`,
   );
@@ -176,11 +189,10 @@ test('the Detail shows the indicators, the market columns, the allocation and th
   await expect(evolutionTable.getByRole('row')).toHaveCount(evolution.points.length + 1);
   const last = evolution.points.at(-1);
   await expect(evolutionTable.getByRole('row').last()).toContainText(money(last.equity));
-  // No export of the series nor of the image (D59b): no toolbox, no download link.
+  // No download of the series (D59b). The toolbox is not even registered (echarts.ts); line.chart.spec.ts guards it.
   await expect(page.locator('a[download]')).toHaveCount(0);
-  await expect(page.getByTitle(/Save as Image|Data View/)).toHaveCount(0);
 
-  // "Como foi calculado" of the TWR: quotas, notes (P) and (E) and the footer of the market (microcopy, 13.4).
+  // "Como foi calculado" of the TWR: quotas, notes (P) and (E) and footer (C) (microcopy, 13.3 and 13.4).
   await page
     .getByRole('button', { name: 'Como foi calculado: Rentabilidade (TWR)' })
     .first()
@@ -189,6 +201,7 @@ test('the Detail shows the indicators, the market columns, the allocation and th
   await expect(panel).toContainText('Rentabilidade = (cota no fim ÷ cota no início − 1) × 100');
   await expect(panel).toContainText('Cota no início');
   await expect(panel).toContainText('Não inclui proventos');
+  await expect(panel).toContainText('não são ajustados por desdobramento ou grupamento');
   await expect(panel).toContainText('dos fechamentos da B3.');
 });
 
@@ -198,14 +211,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     await signIn(page);
-    await expect(page.getByText(/^Patrimônio somado:/)).toBeVisible();
+    await expect(page.getByText('Patrimônio somado:')).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
 
     await page.getByRole('link', { name: 'Longo prazo', exact: true }).click();
-    await expect(page.getByRole('img', { name: /^Rentabilidade acumulada de/ })).toBeVisible();
-    for (const toggle of await page.getByRole('button', { name: 'Ver tabela de dados' }).all()) {
-      await toggle.click();
-    }
+    await openDataTables(page);
     await page.getByRole('button', { name: 'Por setor' }).click();
     await expect(page.getByRole('heading', { name: 'Alocação por setor' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
