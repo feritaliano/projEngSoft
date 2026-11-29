@@ -612,4 +612,39 @@ describe('OperationFormPage (frame 5, B2–B4, D42)', () => {
       await wait(PREVIEW_DEBOUNCE_MS + 20);
     });
   });
+
+  describe('below 768 px (frame 5, mobile)', () => {
+    // jsdom has no matchMedia, so the other tests run as the desktop; here it answers "narrower than 768 px".
+    let resize: (event: Pick<MediaQueryListEvent, 'matches'>) => void;
+    beforeEach(() =>
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        media,
+        matches: false,
+        addEventListener: (_: string, listener: typeof resize) => (resize = listener),
+        removeEventListener: () => undefined,
+      })),
+    );
+    afterEach(() => vi.unstubAllGlobals());
+
+    const summaryBlock = () => element().querySelector('app-operation-summary');
+
+    it('puts the Resumo inside the form, before the buttons, and moves it to the side from 768 px', async () => {
+      await open();
+      await load();
+
+      const form = element().querySelector('form')!;
+      expect(form.contains(summaryBlock())).toBe(true);
+      expect(
+        summaryBlock()!.compareDocumentPosition(button('Lançar compra')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(shown()).toContain('Preencha ativo, corretora, data, quantidade e preço');
+      expect(element().querySelector('aside')).toBeNull();
+
+      resize({ matches: true });
+      await settle();
+      expect(element().querySelector('aside')!.contains(summaryBlock())).toBe(true);
+      expect(form.contains(summaryBlock())).toBe(false);
+    });
+  });
 });

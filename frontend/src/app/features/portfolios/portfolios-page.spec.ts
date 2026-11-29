@@ -147,6 +147,17 @@ describe('PortfoliosPage', () => {
       // The arrow is decorative: the link is the name.
       expect(element.querySelectorAll('li a')).toHaveLength(3);
     });
+
+    it('below 768 px, "Nova carteira" takes the full width and the touch targets are 44 px (frame 95-1858)', async () => {
+      const { button } = await open();
+
+      // jsdom applies no CSS: the classes are the breakpoint; the E2E mobile project measures the real sizes.
+      const create = button('Nova carteira').classList;
+      expect([create.contains('w-full'), create.contains('md:w-auto')]).toEqual([true, true]);
+      expect(create.contains('h-11')).toBe(true);
+      const remove = button('Excluir carteira Longo prazo').classList;
+      expect([remove.contains('size-11'), remove.contains('md:size-8')]).toEqual([true, true]);
+    });
   });
 
   describe('loading', () => {
