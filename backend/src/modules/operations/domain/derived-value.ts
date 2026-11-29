@@ -16,7 +16,7 @@ export const FORMULA_CODES = [
   'OPERATION_GROSS',
   'OPERATION_TOTAL_BUY',
   'OPERATION_NET_SELL',
-  // S1+ (D64): market value and returns, implemented by K7 (portfolio) and K8 (asset page).
+  // S1+ (D64): market value and returns of the portfolio (B6–B11) and of the asset page (C2, C3).
   'MARKET_VALUE',
   'MARKET_VALUE_AT_COST',
   'UNREALIZED_PROFIT',

@@ -22,7 +22,7 @@ const NOT_FOUND =
 const INVALID_PERIOD =
   'Invalid query: errors[] with field period and INVALID_VALUE (D56).';
 
-/** Anything but an unknown ticker propagates (500 by the global filter). */
+/** AssetNotFoundError (unknown, inactive or malformed ticker) is 404; any other error goes to the global filter. */
 function rethrowAsProblem(error: unknown): never {
   if (error instanceof AssetNotFoundError) {
     throw new ProblemException(HttpStatus.NOT_FOUND, 'Asset not found.');

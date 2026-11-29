@@ -16,7 +16,7 @@ import {
 /**
  * Catalog (arquitetura 7.2). Read-only for the API in S1: sectors and brokers come from the seed; issuers and assets
  * from the seed and the B3 catalog load (K5, through CatalogWriter). Other modules read it only through AssetDirectory,
- * BrokerDirectory and GetAsset (the asset page of K8).
+ * BrokerDirectory and GetAsset (the asset page, C2 and C3).
  */
 @Module({
   controllers: [AssetsController, BrokersController],

@@ -19,7 +19,8 @@ import { indexesUntil } from './portfolio-valuation';
 /**
  * C2 and C3 of an active asset by ticker (D64), from its closes up to the last close date of the market and the indexes,
  * read through the market-data ports. Market data, not user data, but only for authenticated users (D59); never a file
- * (D59b). An unknown ticker, or fixed income (no ticker), is AssetNotFoundError; crypto has no closes until S11.
+ * (D59b). An unknown or inactive ticker, or fixed income (no ticker), is AssetNotFoundError; crypto has no closes until
+ * S11.
  */
 @Injectable()
 export class GetAssetMarket {
