@@ -1,0 +1,100 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { chartTesting } from '../../../testing/charts';
+import { text } from '../../../testing/text';
+import { ChartFigure, ChartStyle, DataTable, LegendItem } from './chart-figure';
+
+@Component({
+  imports: [ChartFigure],
+  template: `
+    <app-chart-figure [build]="build" summary="Resumo do gráfico" [legend]="legend" [table]="table">
+      <p>Fonte: B3</p>
+    </app-chart-figure>
+  `,
+})
+class Host {
+  readonly styles: ChartStyle[] = [];
+  readonly build = (style: ChartStyle) => {
+    this.styles.push(style);
+    return { series: [] };
+  };
+  readonly legend: LegendItem[] = [
+    { label: 'Patrimônio', swatch: 'h-0.5 bg-chart-1' },
+    { label: 'Valor aplicado', swatch: 'border-t-2 border-dashed border-chart-2' },
+  ];
+  readonly table: DataTable = {
+    caption: 'Patrimônio no fechamento de cada mês',
+    columns: ['Mês', 'Patrimônio'],
+    rows: [['out/2026', 'R$ 16.743,50']],
+  };
+}
+
+describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
+  const render = async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    return fixture;
+  };
+
+  beforeEach(() => TestBed.configureTestingModule({ providers: [chartTesting()] }));
+
+  it('hides the drawing from screen readers inside a role="img" with the summary, the legend in text', async () => {
+    const element: HTMLElement = (await render()).nativeElement;
+
+    const image = element.querySelector('[role="img"]')!;
+    expect(image.getAttribute('aria-label')).toBe('Resumo do gráfico');
+    expect(image.querySelector('[echarts]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(text(element.querySelector('ul'))).toBe('Patrimônio Valor aplicado');
+    expect(element.querySelector('ul li:nth-child(2) span')?.className).toContain('border-dashed');
+    expect(text(element)).toContain('Fonte: B3');
+  });
+
+  it('"Ver tabela de dados" opens the same points in a table with caption, and closes it (13.6)', async () => {
+    const fixture = await render();
+    const element: HTMLElement = fixture.nativeElement;
+    const toggle = element.querySelector<HTMLButtonElement>('button')!;
+
+    expect(text(toggle)).toBe('Ver tabela de dados');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(element.querySelector('table')).toBeNull();
+    expect(element.querySelector(`#${toggle.getAttribute('aria-controls')}`)).not.toBeNull();
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(text(toggle)).toBe('Ocultar tabela de dados');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(text(element.querySelector('caption'))).toBe('Patrimônio no fechamento de cada mês');
+    expect(element.querySelector('tbody th[scope="row"]')?.textContent?.trim()).toBe('out/2026');
+    expect(text(element.querySelector('tbody td'))).toBe('R$ 16.743,50');
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(element.querySelector('table')).toBeNull();
+  });
+
+  it('builds the option with the tokens of the theme, again when the theme or the width changes', async () => {
+    const listeners: (() => void)[] = [];
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 767px)',
+      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+      removeEventListener: vi.fn(),
+    }));
+    document.documentElement.style.setProperty('--color-chart-1', '#2a78d6');
+    try {
+      const fixture = await render();
+      const host = fixture.componentInstance;
+
+      expect(host.styles.at(-1)).toMatchObject({ compact: true });
+      expect(host.styles.at(-1)?.series[0]).toBe('#2a78d6');
+      expect(listeners).toHaveLength(2); // narrow screen and dark scheme
+
+      document.documentElement.style.setProperty('--color-chart-1', '#3987e5');
+      listeners[1]();
+      await fixture.whenStable();
+      expect(host.styles.at(-1)?.series[0]).toBe('#3987e5');
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty('--color-chart-1');
+    }
+  });
+});
