@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
 import { LocalDate } from '../../../shared/domain/local-date';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
@@ -168,18 +169,24 @@ export class PrismaLatestCloseDate extends LatestCloseDate {
     super();
   }
 
-  async get(): Promise<LocalDate | null> {
-    const { _max } = await this.prisma.quote.aggregate({
-      _max: { quoteDate: true },
-    });
-    return _max.quoteDate ? LocalDate.parse(isoDate(_max.quoteDate)) : null;
+  get(): Promise<LocalDate | null> {
+    return this.latest({});
   }
 
-  async before(date: LocalDate): Promise<LocalDate | null> {
-    const { _max } = await this.prisma.quote.aggregate({
-      where: { quoteDate: { lt: utcMidnight(date) } },
-      _max: { quoteDate: true },
+  before(date: LocalDate): Promise<LocalDate | null> {
+    return this.latest({ quoteDate: { lt: utcMidnight(date) } });
+  }
+
+  /** findFirst + ORDER BY desc, not aggregate _max: Prisma wraps _max in a subquery with OFFSET that defeats
+   * PostgreSQL's min/max optimization, so only this form uses quotes_quote_date_idx (a backward index scan). */
+  private async latest(
+    where: Prisma.QuoteWhereInput,
+  ): Promise<LocalDate | null> {
+    const row = await this.prisma.quote.findFirst({
+      where,
+      select: { quoteDate: true },
+      orderBy: { quoteDate: 'desc' },
     });
-    return _max.quoteDate ? LocalDate.parse(isoDate(_max.quoteDate)) : null;
+    return row ? LocalDate.parse(isoDate(row.quoteDate)) : null;
   }
 }
