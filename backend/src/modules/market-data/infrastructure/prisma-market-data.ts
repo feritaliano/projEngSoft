@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
 import { LocalDate } from '../../../shared/domain/local-date';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
+  type ClosePoint,
   type IndexPoint,
+  IndexValueReader,
   IndexValueWriter,
   LatestCloseDate,
   type MarketIndexCode,
   type QuotedAsset,
+  QuoteReader,
   QuoteWriter,
   type QuoteRow,
 } from '../domain/market-data';
@@ -89,6 +93,75 @@ export class PrismaIndexValueWriter extends IndexValueWriter {
   }
 }
 
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const utcMidnight = (date: LocalDate) =>
+  new Date(`${date.toString()}T00:00:00.000Z`);
+
+/** Closes by asset, one query (K7, K8). */
+@Injectable()
+export class PrismaQuoteReader extends QuoteReader {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async closesUntil(
+    assetIds: readonly string[],
+    until: LocalDate,
+  ): Promise<ReadonlyMap<string, readonly ClosePoint[]>> {
+    const closes = new Map<string, ClosePoint[]>();
+    if (assetIds.length === 0) {
+      return closes;
+    }
+    const rows = await this.prisma.quote.findMany({
+      where: {
+        assetId: { in: [...new Set(assetIds)] },
+        quoteDate: { lte: utcMidnight(until) },
+      },
+      select: { assetId: true, quoteDate: true, close: true },
+      orderBy: [{ assetId: 'asc' }, { quoteDate: 'asc' }],
+    });
+    for (const row of rows) {
+      const point = {
+        date: isoDate(row.quoteDate),
+        close: row.close.toFixed(),
+      };
+      const list = closes.get(row.assetId);
+      if (list) {
+        list.push(point);
+      } else {
+        closes.set(row.assetId, [point]);
+      }
+    }
+    return closes;
+  }
+}
+
+/** Index values by code, one query (K7, K8). */
+@Injectable()
+export class PrismaIndexValueReader extends IndexValueReader {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async valuesUntil(
+    code: MarketIndexCode,
+    until: LocalDate,
+  ): Promise<readonly IndexPoint[]> {
+    const rows = await this.prisma.indexValue.findMany({
+      where: {
+        economicIndex: { code },
+        referenceDate: { lte: utcMidnight(until) },
+      },
+      select: { referenceDate: true, value: true },
+      orderBy: { referenceDate: 'asc' },
+    });
+    return rows.map((row) => ({
+      date: isoDate(row.referenceDate),
+      value: row.value.toFixed(),
+    }));
+  }
+}
+
 /** The last trading day with a close in quotes (K7, K8). */
 @Injectable()
 export class PrismaLatestCloseDate extends LatestCloseDate {
@@ -96,12 +169,24 @@ export class PrismaLatestCloseDate extends LatestCloseDate {
     super();
   }
 
-  async get(): Promise<LocalDate | null> {
-    const { _max } = await this.prisma.quote.aggregate({
-      _max: { quoteDate: true },
+  get(): Promise<LocalDate | null> {
+    return this.latest({});
+  }
+
+  before(date: LocalDate): Promise<LocalDate | null> {
+    return this.latest({ quoteDate: { lt: utcMidnight(date) } });
+  }
+
+  /** findFirst + ORDER BY desc, not aggregate _max: Prisma wraps _max in a subquery with OFFSET that defeats
+   * PostgreSQL's min/max optimization, so only this form uses quotes_quote_date_idx (a backward index scan). */
+  private async latest(
+    where: Prisma.QuoteWhereInput,
+  ): Promise<LocalDate | null> {
+    const row = await this.prisma.quote.findFirst({
+      where,
+      select: { quoteDate: true },
+      orderBy: { quoteDate: 'desc' },
     });
-    return _max.quoteDate
-      ? LocalDate.parse(_max.quoteDate.toISOString().slice(0, 10))
-      : null;
+    return row ? LocalDate.parse(isoDate(row.quoteDate)) : null;
   }
 }

@@ -1218,6 +1218,12 @@ CREATE INDEX price_alerts_asset_id_idx ON public.price_alerts USING btree (asset
 CREATE INDEX price_alerts_user_id_idx ON public.price_alerts USING btree (user_id);
 
 --
+-- Name: quotes_quote_date_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX quotes_quote_date_idx ON public.quotes USING btree (quote_date);
+
+--
 -- Name: received_income_portfolio_distribution_broker_key; Type: INDEX; Schema: public; Owner: -
 --
 

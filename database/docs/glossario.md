@@ -495,4 +495,4 @@ Nenhuma. O banco tem exatamente as 210 colunas do ER (183 até a D3); não há c
 
 - Extensão `citext` (tipo do `users.email`).
 - 51 restrições CHECK com nome `<tabela>_<regra>_check`, que materializam as restrições da seção 4 do modelo ER (42 da migration inicial; a da D3 recria 3 com regra nova e acrescenta 9).
-- Índices de apoio (`*_idx`) em chaves estrangeiras usadas em consultas e o índice da linha do tempo da carteira (`operations_timeline_idx`).
+- Índices de apoio (`*_idx`) em chaves estrangeiras usadas em consultas, o índice da linha do tempo da carteira (`operations_timeline_idx`) e o de `quotes(quote_date)` para a consulta do último pregão (`quotes_quote_date_idx`, 28/11/2026).
