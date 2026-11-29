@@ -17,7 +17,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: MOBILE },
     // Handoff U5 below 768 px: the mobile frames are 390 px wide. A screen enters with a file of its own ending in
-    // .mobile.spec.ts. The @rate-limit test stays out, so `npm run e2e:rate-limit` spends the 5 logins once.
+    // .mobile.spec.ts. No @rate-limit test goes in those files, so `npm run e2e:rate-limit` spends the 5 logins once.
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },

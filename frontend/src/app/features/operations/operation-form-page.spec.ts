@@ -617,12 +617,14 @@ describe('OperationFormPage (frame 5, B2–B4, D42)', () => {
     // jsdom has no matchMedia, so the other tests run as the desktop; here it answers "narrower than 768 px".
     let resize: (event: Pick<MediaQueryListEvent, 'matches'>) => void;
     beforeEach(() =>
-      vi.stubGlobal('matchMedia', (media: string) => ({
-        media,
-        matches: false,
-        addEventListener: (_: string, listener: typeof resize) => (resize = listener),
-        removeEventListener: () => undefined,
-      })),
+      vi.stubGlobal('matchMedia', (query: string) => {
+        expect(query).toBe('(min-width: 768px)');
+        return {
+          matches: false,
+          addEventListener: (_: string, listener: typeof resize) => (resize = listener),
+          removeEventListener: () => undefined,
+        };
+      }),
     );
     afterEach(() => vi.unstubAllGlobals());
 

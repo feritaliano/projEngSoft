@@ -22,7 +22,8 @@ export const tabs = (page: Page) => page.getByRole('navigation', { name: 'Seçõ
 
 /** WCAG 2.1 AA violations of serious or critical impact (handoff U5). */
 export const seriousViolations = async (page: Page) => {
-  // A color transition still running (150 ms on the buttons) would make axe measure a color halfway.
+  // Finite transitions and animations still running (150 ms colors on the buttons, the explainer fade) would make axe
+  // measure a color halfway. Infinite ones never finish, so they are skipped.
   await page.evaluate(() =>
     Promise.all(
       document
