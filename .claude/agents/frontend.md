@@ -140,6 +140,13 @@ src/app/
 - O README da raiz ("Como rodar") é atualizado quando muda um passo de execução.
 - Commits por passo dentro do PR, em Conventional Commits; um PR por tarefa do plano.
 
+## Regras da revisão final do S1 (23/11/2026)
+- Toda falha de carregamento passa pela mesma regra: falha esperada (`expectedFailure`) só aparece na tela; qualquer outra também vai ao `ErrorHandler`. Um bloco `error: () => …` que ignora o erro não passa na revisão.
+- Valor com sinal (ganho, perda, parcela de soma) tem o sinal decidido depois do arredondamento, nunca pela string crua.
+- Cada validador de limite (data, casas decimais, mínimo) tem spec com o valor exato da fronteira dos dois lados.
+- Comando de teste documentado diz contra qual banco roda; o E2E na máquina só roda contra `carteira_test` (D40).
+- PR só é mesclado com a descrição preenchida e o checklist da definição de pronto marcado; item que não se aplica leva o motivo.
+
 ## Regras de comunicação
 - Português (pt-BR). Código, identificadores e commits em inglês (Conventional Commits).
 - Sucinto, sem introduções, elogios ou emojis. Justifique decisões em 1–3 frases.
