@@ -73,15 +73,16 @@ function accountNumber(name: string, value: string, asset: ExplainedAsset | null
   return signedAmount(value);
 }
 
-/** "−12,40" with the typographic minus (handoff U5), the string's own sign: nothing is computed. */
+/** "−12,40" with the typographic minus (handoff U5), the sign of the rounded value: nothing is computed. */
 const signedAmount = (value: string) => formatAmount(value).replace('-', '−');
 
-/** "293,47 − 12,40 + 412,80": each item with its own sign, as in the frame of C1. */
+/** "293,47 − 12,40 + 412,80": each item with the sign of its rounded value, as in the frame of C1. */
 function sum(inputs: readonly DerivedValueInput[]): string {
   return inputs
     .map(({ value }, i) => {
-      const negative = value.startsWith('-');
-      const amount = formatAmount(negative ? value.slice(1) : value);
+      const formatted = formatAmount(value);
+      const negative = formatted.startsWith('-');
+      const amount = negative ? formatted.slice(1) : formatted;
       if (i === 0) return negative ? `− ${amount}` : amount;
       return `${negative ? '−' : '+'} ${amount}`;
     })

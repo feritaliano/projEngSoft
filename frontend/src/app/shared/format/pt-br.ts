@@ -58,13 +58,17 @@ export const formatQuantity = (value: string, assetType: AssetType): string =>
 const AMOUNT = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  signDisplay: 'negative',
 });
 const AVERAGE_PRICE = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
 });
 
-/** Money in the "Conta" of the explainer (microcopy, section 1): no currency, "1.804,90". */
+/**
+ * Money in the "Conta" of the explainer (microcopy, section 1): no currency, "1.804,90". The minus is decided after
+ * rounding, so "-0.004" is "0,00", as in formatSignedMoney.
+ */
 export const formatAmount = (value: string): string => AMOUNT.format(decimal(value));
 
 /** An intermediate average price in the "Conta": up to 4 places, "32,0327" (microcopy, section 1). */

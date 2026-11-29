@@ -74,6 +74,30 @@ describe('operation fields (RN04, D55, D56)', () => {
     expect(tradeDateValidator(new FormControl('9999-12-31'))?.['coded'].code).toBe('FUTURE_DATE');
   });
 
+  describe('at the boundary of today, with a controlled clock (D54)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('one second before midnight in São Paulo (UTC already on the 30th), today is still the 29th', () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T02:59:59Z') });
+
+      expect(tradeDateValidator(new FormControl('2026-11-29'))).toBeNull();
+      expect(tradeDateValidator(new FormControl('2026-11-30'))?.['coded']).toEqual({
+        code: 'FUTURE_DATE',
+        params: { today: '2026-11-29' },
+      });
+    });
+
+    it('at midnight in São Paulo, the 30th becomes today and the 31st is refused', () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T03:00:00Z') });
+
+      expect(tradeDateValidator(new FormControl('2026-11-30'))).toBeNull();
+      expect(tradeDateValidator(new FormControl('2026-12-01'))?.['coded']).toEqual({
+        code: 'FUTURE_DATE',
+        params: { today: '2026-11-30' },
+      });
+    });
+  });
+
   it('shows API values in the fields without thousands separator (edit mode)', () => {
     expect(quantityField('1500', 'STOCK')).toBe('1500');
     expect(quantityField('0.52', 'FIXED_INCOME')).toBe('0,52');

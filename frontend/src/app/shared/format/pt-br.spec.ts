@@ -43,6 +43,8 @@ describe('pt-BR formatting (RN11: from the decimal string, no conversion to numb
 
   it('formats the numbers of a "Conta": 2 places, and up to 4 for an average price', () => {
     expect(formatAmount('1804.9')).toBe('1.804,90');
+    expect(formatAmount('-0.004')).toBe('0,00');
+    expect(formatAmount('-12.4')).toBe('-12,40');
     expect(formatAveragePrice('32.0326666666666666666666666666666666666667')).toBe('32,0327');
     expect(formatAveragePrice('30')).toBe('30,00');
   });

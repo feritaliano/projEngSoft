@@ -202,6 +202,17 @@ describe('PortfoliosPage', () => {
       http.expectOne(LIST_URL).flush(SEED);
       await stable();
       expect(cards()).toHaveLength(3);
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('also reports an answer the front did not expect (400), a bug of the front', async () => {
+      const { element, stable } = await open('pending');
+      http.expectOne(LIST_URL).flush(problem(400), { status: 400, statusText: 'Bad Request' });
+      await stable();
+
+      expect(element.querySelector('[role="alert"]')).not.toBeNull();
+      expect(handleError).toHaveBeenCalledTimes(1);
+      expect(handleError).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
     });
   });
 
