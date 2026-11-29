@@ -150,4 +150,24 @@ describe('explain (C1, the 9 formulaCode of the microcopy, section 3)', () => {
     expect(e.rows[0].origin).toBeNull();
     expect(e.account).toContain('50 × —'); // inputs the API left out are a dash, not a guess
   });
+
+  it('decides the sign after rounding: -0.004 is 0,00 without the minus, -12.4 keeps it', () => {
+    expect(explain({ value: { ...SALE_PROFIT, value: '-0.004' }, asset: PETR4 }).account).toMatch(
+      / = 0,00$/,
+    );
+    const [first, second, third] = PORTFOLIO_PROFIT.inputs;
+    const e = explain({
+      value: {
+        ...PORTFOLIO_PROFIT,
+        value: '-12.408',
+        inputs: [
+          { ...first, value: '-0.004' },
+          { ...second, value: '-0.004' },
+          { ...third, value: '-12.4' },
+        ],
+      },
+      asset: null,
+    });
+    expect(e.account).toBe('0,00 + 0,00 − 12,40 = −12,41');
+  });
 });

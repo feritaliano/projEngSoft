@@ -103,9 +103,9 @@ O seed cria um usuário de demonstração:
 ### 7. Testes
 | Pacote | Onde | Comandos |
 |---|---|---|
-| Banco | `database/tests/` | `npm run db:test` na raiz, com o PostgreSQL de pé |
+| Banco | `database/tests/` | `npm run db:test` na raiz, com o PostgreSQL de pé (contra o `carteira_dev`; não deixa dados) |
 | Backend | `backend/src/**/*.spec.ts` (unitários), `backend/test/` (integração e E2E) | `backend/README.md` |
-| Frontend | `frontend/src/**/*.spec.ts` (specs), `frontend/e2e/` (E2E) | `frontend/README.md` |
+| Frontend | `frontend/src/**/*.spec.ts` (specs, sem banco), `frontend/e2e/` (E2E, só contra o `carteira_test`, D40) | `frontend/README.md`, seção "E2E na máquina" |
 
 ## Stack
 PostgreSQL 16 + Prisma · NestJS (TypeScript) · Angular + Tailwind CSS · testes em `.spec.ts`.
