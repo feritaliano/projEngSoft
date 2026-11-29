@@ -24,7 +24,7 @@ import { Button } from '../../shared/ui/button';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { IconButton } from '../../shared/ui/icon-button';
-import { SKELETON_DELAY_MS } from '../../shared/ui/load-error';
+import { SKELETON_DELAY_MS, expectedFailure } from '../../shared/ui/load-error';
 import { TextField } from '../../shared/ui/text-field';
 import { PortfoliosService } from './portfolios.service';
 
@@ -336,9 +336,10 @@ export class PortfoliosPage {
         this.status.set('ready');
       },
       // Any failure, connection included (the shell banner shows it too): the card lets the user load again.
-      error: () => {
+      error: (error: unknown) => {
         clearTimeout(timer);
         this.status.set('error');
+        if (!expectedFailure(error)) this.errors.handleError(error);
       },
     });
   }
