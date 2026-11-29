@@ -1493,7 +1493,7 @@
     },
     "/api/v1/assets/{ticker}/quotes": {
       "get": {
-        "description": "S1+ (D64) contract: 501 until K8 implements it.",
+        "description": "From the closes loaded up to the last close date of the market (marketData.closeDate), COTAHIST not adjusted for splits (D64b). Crypto has no closes until S11: NO_QUOTE (D55).",
         "operationId": "AssetMarketController_quotes",
         "parameters": [
           {
@@ -1561,16 +1561,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "S1+ (D64) contract: 501 until K8 implements it.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "summary": "Last close, day change and closes of a window (C2)",
@@ -1581,7 +1571,7 @@
     },
     "/api/v1/assets/{ticker}/performance": {
       "get": {
-        "description": "S1+ (D64) contract: 501 until K8 implements it.",
+        "description": "From the closes loaded up to the last close date of the market (marketData.closeDate), COTAHIST not adjusted for splits (D64b). Crypto has no closes until S11: NO_QUOTE (D55).",
         "operationId": "AssetMarketController_performance",
         "parameters": [
           {
@@ -1642,16 +1632,6 @@
           },
           "404": {
             "description": "No active asset with this ticker (fixed income has no ticker: no asset page until S11).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "S1+ (D64) contract: 501 until K8 implements it.",
             "content": {
               "application/problem+json": {
                 "schema": {
