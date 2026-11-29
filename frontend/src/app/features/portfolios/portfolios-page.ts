@@ -335,7 +335,8 @@ export class PortfoliosPage {
         this.portfolios.set(list);
         this.status.set('ready');
       },
-      // Any failure, connection included (the shell banner shows it too): the card lets the user load again.
+      // Any failure, connection included (the shell banner shows it too): the card lets the user load again. An
+      // unexpected one (not expectedFailure) also goes to the ErrorHandler.
       error: (error: unknown) => {
         clearTimeout(timer);
         this.status.set('error');

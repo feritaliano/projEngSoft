@@ -200,6 +200,7 @@ describe('PortfoliosPage', () => {
 
       expect(element.querySelector('[role="alert"]')).not.toBeNull();
       expect(handleError).toHaveBeenCalledTimes(1);
+      expect(handleError).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
     });
   });
 
