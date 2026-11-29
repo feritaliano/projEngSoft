@@ -12,19 +12,29 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { PortfolioDto } from '../../api/models';
+import { PortfolioDto, PortfolioReturns } from '../../api/models';
 import { problemOf } from '../../core/http/error.interceptor';
+import { DerivedValueExplainer } from '../../shared/derived-value/derived-value-explainer';
 import {
   PORTFOLIO_TEXTS,
   applyServerErrors,
   fieldErrorText,
 } from '../../shared/forms/field-errors.pt-BR';
-import { plural } from '../../shared/format/pt-br';
+import {
+  TONE_CLASS,
+  Tone,
+  closeLine,
+  formatDate,
+  formatMoney,
+  formatSignedPercent,
+  plural,
+} from '../../shared/format/pt-br';
 import { Button } from '../../shared/ui/button';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { IconButton } from '../../shared/ui/icon-button';
 import { SKELETON_DELAY_MS, expectedFailure } from '../../shared/ui/load-error';
+import { remote } from '../../shared/ui/market-block';
 import { TextField } from '../../shared/ui/text-field';
 import { PortfoliosService } from './portfolios.service';
 
@@ -52,9 +62,39 @@ export function deletionText(operationCount: number): string {
   );
 }
 
+export interface ReturnCell {
+  label: string;
+  text: string;
+  tone: Tone;
+  caption: string;
+}
+
+/** Rentabilidade total and 12 meses of a card (B10, TWR); 12 months null with SHORT_HISTORY: "menos de 12 meses". */
+export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[] {
+  const total = returns?.total;
+  const year = returns?.last12Months;
+  const dash = { text: '—', tone: 'neutral' as Tone };
+  return [
+    {
+      label: 'Rentabilidade total',
+      ...(total ? formatSignedPercent(total.value.value) : dash),
+      caption: total ? `desde ${formatDate(total.from)}` : '',
+    },
+    {
+      label: 'Rentabilidade 12 meses',
+      ...(year ? formatSignedPercent(year.value.value) : dash),
+      caption: year
+        ? `${formatDate(year.from)} a ${formatDate(year.to)}`
+        : returns?.last12MonthsUnavailableReason === 'SHORT_HISTORY'
+          ? 'menos de 12 meses'
+          : '',
+    },
+  ];
+}
+
 /**
- * Frame 3 (B1, RN02), single version (D48): only what has data in the S1. Market value and returns (S2, S9) stay out
- * of the DOM. States: loading (skeleton after 300 ms), error with "Tentar de novo", empty (creates the first
+ * Frame 3 (B1, RN02), single version (D48), with the S1+ (B8, B10; D64): the equity of all portfolios in the header
+ * and, on each card, its equity and returns from the close of the last trading day. States: loading (skeleton after 300 ms), error with "Tentar de novo", empty (creates the first
  * portfolio) and with data; create with the field error by field + code (D56); delete through ConfirmDialog (C3).
  */
 @Component({
@@ -65,6 +105,7 @@ export function deletionText(operationCount: number): string {
     NgTemplateOutlet,
     Button,
     ConfirmDialog,
+    DerivedValueExplainer,
     Icon,
     IconButton,
     TextField,
@@ -77,10 +118,46 @@ export function deletionText(operationCount: number): string {
           <h1 #title tabindex="-1" class="text-heading-lg text-primary md:text-heading-xl">
             Suas carteiras
           </h1>
-          <p class="max-w-180 text-body-md text-secondary">
-            Cada carteira agrupa suas operações de compra e venda. Posição e preço médio são
-            calculados separadamente em cada uma.
-          </p>
+          @if (status() === 'ready' && portfolios().length) {
+            <!-- S1+ (D64): "Patrimônio somado" of GET /portfolios/totals, with its own loading and error. -->
+            @switch (totals.status()) {
+              @case ('loading') {
+                <p aria-busy="true" class="text-body-md text-secondary">
+                  @if (totals.slow()) {
+                    <span class="block h-3.5 w-80 max-w-full rounded-sm bg-subtle"></span>
+                    <span class="sr-only">Carregando o patrimônio…</span>
+                  }
+                </p>
+              }
+              @case ('error') {
+                <p class="text-body-md text-secondary">
+                  Patrimônio somado indisponível.
+                  <button
+                    type="button"
+                    class="min-h-11 rounded-sm text-label-md text-link hover:underline md:min-h-6"
+                    (click)="totals.load()"
+                  >
+                    Tentar de novo
+                  </button>
+                </p>
+              }
+              @default {
+                @if (totals.data(); as t) {
+                  <p class="flex flex-wrap items-center gap-x-1 text-body-md text-secondary">
+                    Patrimônio somado:
+                    <span class="tabular-nums text-primary">{{ money(t.equity.value) }}</span>
+                    <app-derived-value-explainer [value]="t.equity" />
+                    · {{ closeLine(t.marketData.closeDate, true) }}
+                  </p>
+                }
+              }
+            }
+          } @else {
+            <p class="max-w-180 text-body-md text-secondary">
+              Cada carteira agrupa suas operações de compra e venda. Posição e preço médio são
+              calculados separadamente em cada uma.
+            </p>
+          }
         </div>
         @if (status() !== 'ready' || portfolios().length) {
           <button
@@ -164,6 +241,31 @@ export function deletionText(operationCount: number): string {
                     >
                     <p class="text-body-sm text-secondary">{{ summary(portfolio) }}</p>
                   </div>
+                  @if (portfolio.operationCount === 0 || !portfolio.equity) {
+                    <p class="text-body-sm text-secondary">
+                      Lance a primeira operação para ver patrimônio e rentabilidade.
+                    </p>
+                  } @else {
+                    <!-- No ⓘ on the card: the calculation is in the Detail (handoff, S1+). -->
+                    <dl class="grid grid-cols-2 gap-x-6 gap-y-3 md:w-130 md:grid-cols-3">
+                      <div class="col-span-2 flex flex-col md:col-span-1">
+                        <dt class="text-caption text-secondary">Patrimônio</dt>
+                        <dd class="text-numeric-lg tabular-nums text-primary">
+                          {{ money(portfolio.equity.value) }}
+                        </dd>
+                        <dd class="text-caption text-secondary">valor de mercado</dd>
+                      </div>
+                      @for (cell of returns(portfolio.returns); track cell.label) {
+                        <div class="flex flex-col">
+                          <dt class="text-caption text-secondary">{{ cell.label }}</dt>
+                          <dd class="text-numeric-lg tabular-nums" [class]="tone[cell.tone]">
+                            {{ cell.text }}
+                          </dd>
+                          <dd class="text-caption text-secondary">{{ cell.caption }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  }
                   <div class="flex items-center justify-end gap-2 md:gap-6">
                     <app-icon-button
                       class="relative z-10"
@@ -179,6 +281,10 @@ export function deletionText(operationCount: number): string {
                 </li>
               }
             </ul>
+            <p class="text-caption text-secondary">
+              Rentabilidade pelo método TWR, que desconta aportes e retiradas. Não inclui proventos;
+              renda fixa e cripto pelo custo.
+            </p>
           }
         }
       }
@@ -252,12 +358,20 @@ export class PortfoliosPage {
     name: ['', Validators.required],
   });
 
+  /** GET /portfolios/totals (USER_EQUITY): shown once the list has a portfolio. */
+  protected readonly totals = remote(() => this.service.totals());
+
   protected readonly skeletonCards = [1, 2, 3];
+  protected readonly money = formatMoney;
+  protected readonly closeLine = closeLine;
+  protected readonly returns = returnCells;
+  protected readonly tone = TONE_CLASS;
   protected readonly summary = portfolioSummary;
   protected readonly deletionText = deletionText;
 
   constructor() {
     this.load();
+    this.totals.load();
   }
 
   protected nameError(): string | null {
@@ -311,6 +425,7 @@ export class PortfoliosPage {
       this.deleting.set(false);
       this.toDelete.set(null);
       this.portfolios.update((list) => list.filter(({ id }) => id !== portfolio.id));
+      this.totals.load(); // its equity left the sum
       // The card that opened the dialog no longer exists.
       this.focus('h1');
     };

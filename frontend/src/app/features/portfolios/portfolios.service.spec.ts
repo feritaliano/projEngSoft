@@ -54,4 +54,19 @@ describe('PortfoliosService', () => {
 
     expect(seen).toEqual([[LONGO], LONGO, LONGO, 'deleted', 'summary', []]);
   });
+
+  it('reads the market data of the S1+: totals, allocation, evolution and performance (D64)', () => {
+    const seen: unknown[] = [];
+    service.totals().subscribe((body) => seen.push(body));
+    http.expectOne({ method: 'GET', url: `${API}/api/v1/portfolios/totals` }).flush('totals');
+
+    service.allocation('p1').subscribe((body) => seen.push(body));
+    service.evolution('p1').subscribe((body) => seen.push(body));
+    service.performance('p1').subscribe((body) => seen.push(body));
+    for (const name of ['allocation', 'evolution', 'performance']) {
+      http.expectOne({ method: 'GET', url: `${API}/api/v1/portfolios/p1/${name}` }).flush(name);
+    }
+
+    expect(seen).toEqual(['totals', 'allocation', 'evolution', 'performance']);
+  });
 });

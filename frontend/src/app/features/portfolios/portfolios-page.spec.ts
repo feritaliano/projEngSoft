@@ -5,12 +5,36 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideApiConfiguration } from '../../api/api-configuration';
-import { PortfolioDto } from '../../api/models';
+import { PortfolioDto, PortfolioReturns, PortfolioTotals } from '../../api/models';
 import { SKELETON_DELAY_MS } from '../../shared/ui/load-error';
-import { PortfoliosPage, deletionText, portfolioSummary } from './portfolios-page';
+import { EQUITY, TWR, USER_EQUITY } from '../../../testing/derived-values';
+import { text } from '../../../testing/text';
+import { PortfoliosPage, deletionText, portfolioSummary, returnCells } from './portfolios-page';
 
 const API = 'http://api.test';
 const LIST_URL = `${API}/api/v1/portfolios`;
+const TOTALS_URL = `${API}/api/v1/portfolios/totals`;
+const MARKET = { closeDate: '2026-10-29', source: 'B3_COTAHIST' as const };
+const TOTALS: PortfolioTotals = { equity: USER_EQUITY, marketData: MARKET };
+const comparison = (value: string, from: string, to = '2026-10-29') => ({
+  value: { ...TWR, value },
+  from,
+  to,
+  cdi: null,
+  ibov: null,
+  ipca: null,
+});
+// "Longo prazo" started in 2026: no 12-month return yet (SHORT_HISTORY).
+const SHORT: PortfolioReturns = {
+  total: comparison('9.841', '2026-01-05'),
+  last12Months: null,
+  last12MonthsUnavailableReason: 'SHORT_HISTORY',
+  last12MonthsAvailableFrom: '2027-01-05',
+};
+const FULL: PortfolioReturns = {
+  total: comparison('14.25', '2025-02-12'),
+  last12Months: comparison('-1.7', '2025-10-29'),
+};
 
 // jsdom has no modal <dialog>; the browser behavior is covered by the E2E.
 beforeAll(() => {
@@ -31,8 +55,16 @@ const portfolio = (overrides: Partial<PortfolioDto>): PortfolioDto => ({
   ...overrides,
 });
 const SEED = [
-  portfolio({}),
-  portfolio({ id: 'p2', name: 'Dividendos', operationCount: 6, assetCount: 3 }),
+  portfolio({ equity: EQUITY, marketData: MARKET, returns: SHORT }),
+  portfolio({
+    id: 'p2',
+    name: 'Dividendos',
+    operationCount: 6,
+    assetCount: 3,
+    equity: { ...EQUITY, value: '4612.4' },
+    marketData: MARKET,
+    returns: FULL,
+  }),
   portfolio({
     id: 'p3',
     name: 'Testes FII',
@@ -62,6 +94,21 @@ describe('portfolioSummary and deletionText (microcopy, section 11; frame C3)', 
     );
   });
 
+  it('returnCells: the TWR with sign, "—" without operations or with less than 12 months (B10)', () => {
+    const cells = (returns?: PortfolioReturns) =>
+      returnCells(returns).map(({ text, tone, caption }) => [text, tone, caption]);
+
+    expect(cells(SHORT)).toEqual([
+      ['+ 9,84%', 'positive', 'desde 05/01/2026'],
+      ['—', 'neutral', 'menos de 12 meses'],
+    ]);
+    expect(cells(FULL)[1]).toEqual(['− 1,70%', 'negative', '29/10/2025 a 29/10/2026']);
+    expect(cells(undefined)).toEqual([
+      ['—', 'neutral', ''],
+      ['—', 'neutral', ''],
+    ]);
+  });
+
   it('says how many operations go with the portfolio', () => {
     expect(deletionText(11)).toBe(
       'Isto apaga a carteira e as 11 operações lançadas nela. A posição, o preço médio e o lucro realizado ' +
@@ -75,7 +122,10 @@ describe('PortfoliosPage', () => {
   let http: HttpTestingController;
   let handleError: ReturnType<typeof vi.fn>;
 
-  const open = async (list: PortfolioDto[] | 'pending' = SEED) => {
+  const open = async (
+    list: PortfolioDto[] | 'pending' = SEED,
+    totals: PortfolioTotals | 'pending' = TOTALS,
+  ) => {
     const harness = await RouterTestingHarness.create();
     document.body.appendChild(harness.fixture.nativeElement);
     await harness.navigateByUrl('/carteiras');
@@ -83,6 +133,7 @@ describe('PortfoliosPage', () => {
     const stable = () => harness.fixture.whenStable();
     if (list !== 'pending') {
       http.expectOne({ method: 'GET', url: LIST_URL }).flush(list);
+      if (totals !== 'pending') http.expectOne(TOTALS_URL).flush(totals);
       await stable();
     }
     const button = (name: string) =>
@@ -118,10 +169,14 @@ describe('PortfoliosPage', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  // GET /portfolios/totals goes with every load and after a deletion; the tests about it answer it themselves.
+  afterEach(() => {
+    for (const request of http.match(TOTALS_URL)) request.flush(TOTALS);
+    http.verify();
+  });
 
   describe('with data', () => {
-    it('shows each portfolio with its assets and operations, only the S1 data (D48)', async () => {
+    it('shows each portfolio with its assets, operations, equity and returns (B8, B10; D64)', async () => {
       const { element, cards } = await open();
 
       expect(element.querySelector('h1')?.textContent?.trim()).toBe('Suas carteiras');
@@ -130,9 +185,85 @@ describe('PortfoliosPage', () => {
         'Dividendos 3 ativos · 6 operações',
         'Testes FII Sem operações ainda',
       ]);
-      expect(element.textContent).not.toContain('Patrimônio');
-      expect(element.textContent).not.toContain('Rentabilidade');
+      const [longTerm, dividends, empty] = [...element.querySelectorAll('li')].map(text);
+      // 12 months null with SHORT_HISTORY: "—" and "menos de 12 meses" (microcopy, 13.5).
+      expect(longTerm).toContain(
+        'Patrimônio R$ 16.743,50 valor de mercado Rentabilidade total + 9,84% desde 05/01/2026 ' +
+          'Rentabilidade 12 meses — menos de 12 meses',
+      );
+      expect(dividends).toContain(
+        'R$ 4.612,40 valor de mercado Rentabilidade total + 14,25% desde 12/02/2025 ' +
+          'Rentabilidade 12 meses − 1,70% 29/10/2025 a 29/10/2026',
+      );
+      expect(empty).toContain('Lance a primeira operação para ver patrimônio e rentabilidade.');
+      expect(empty).not.toContain('Patrimônio R$');
+      // A gain or loss is said by the sign, the color only follows it (handoff U5).
+      const returns = [...element.querySelectorAll('li dd')].filter((dd) =>
+        /%$/.test(dd.textContent!.trim()),
+      );
+      expect(returns.map((dd) => dd.className.match(/text-(positive|negative)/)?.[1])).toEqual([
+        'positive',
+        'positive',
+        'negative',
+      ]);
+      // The card has no ⓘ: the calculation is in the Detail.
+      expect(element.querySelector('li app-derived-value-explainer')).toBeNull();
+      expect(text(element)).toContain(
+        'Rentabilidade pelo método TWR, que desconta aportes e retiradas. Não inclui proventos; ' +
+          'renda fixa e cripto pelo custo.',
+      );
       expect(element.querySelector('[aria-busy]')).toBeNull();
+    });
+
+    it('shows "Patrimônio somado" with its ⓘ and the date and source of the close (USER_EQUITY, D64c)', async () => {
+      const { element, stable } = await open(SEED, 'pending');
+      http.expectOne(TOTALS_URL).flush(TOTALS);
+      await stable();
+
+      const header = text(element.querySelector('header'));
+      expect(header).toContain('Patrimônio somado: R$ 21.355,90');
+      expect(header).toContain('· fechamento de 29/10/2026 · B3');
+      expect(
+        element.querySelector('header [aria-label="Como foi calculado: Patrimônio somado"]'),
+      ).not.toBeNull();
+    });
+
+    it('says when no close of the B3 was loaded yet (microcopy, 13.5)', async () => {
+      const { element, stable } = await open(SEED, 'pending');
+      http.expectOne(TOTALS_URL).flush({ ...TOTALS, marketData: { ...MARKET, closeDate: null } });
+      await stable();
+
+      expect(text(element.querySelector('header'))).toContain(
+        'Sem fechamento da B3 carregado ainda.',
+      );
+    });
+
+    it('a failed "Patrimônio somado" stays in its line, with "Tentar de novo" calling only it again', async () => {
+      const { element, stable, button, cards } = await open(SEED, 'pending');
+      http.expectOne(TOTALS_URL).flush(problem(500), { status: 500, statusText: 'Error' });
+      await stable();
+
+      expect(text(element.querySelector('header'))).toContain(
+        'Patrimônio somado indisponível. Tentar de novo',
+      );
+      expect(cards()).toHaveLength(3);
+      expect(handleError).not.toHaveBeenCalled(); // a 5xx is expected (U7a)
+
+      button('Tentar de novo').click();
+      http.expectOne(TOTALS_URL).flush(TOTALS);
+      http.expectNone(LIST_URL);
+      await stable();
+      expect(text(element.querySelector('header'))).toContain('Patrimônio somado: R$ 21.355,90');
+    });
+
+    it('shows the skeleton of "Patrimônio somado" only after 300 ms', async () => {
+      const { element, stable } = await open(SEED, 'pending');
+      const line = () => element.querySelector('header [aria-busy="true"]');
+      expect(line()?.textContent?.trim()).toBe('');
+
+      await new Promise((resolve) => setTimeout(resolve, SKELETON_DELAY_MS + 20));
+      await stable();
+      expect(line()?.textContent).toContain('Carregando o patrimônio…');
     });
 
     it('opens the portfolio from the name link, with the delete icon above it (D51)', async () => {
@@ -175,6 +306,7 @@ describe('PortfoliosPage', () => {
       );
 
       http.expectOne(LIST_URL).flush(SEED);
+      http.expectOne(TOTALS_URL).flush(TOTALS);
       await stable();
       expect(element.querySelector('[aria-busy]')).toBeNull();
       expect(button('Nova carteira').disabled).toBe(false);
@@ -221,6 +353,8 @@ describe('PortfoliosPage', () => {
       const { element, button } = await open([]);
 
       expect(element.querySelector('h2')?.textContent?.trim()).toBe('Você ainda não tem carteiras');
+      // A user without portfolios has no "Patrimônio somado" (microcopy, 13.5).
+      expect(element.textContent).not.toContain('Patrimônio somado');
       expect(button('Nova carteira')).toBeUndefined();
       expect(button('Cancelar')).toBeUndefined();
       const input = element.querySelector('#portfolio-name') as HTMLInputElement;
@@ -363,7 +497,7 @@ describe('PortfoliosPage', () => {
       const page = await open();
       page.button(`Excluir carteira ${name}`).click();
       await page.stable();
-      const dialog = page.element.querySelector('dialog') as HTMLDialogElement;
+      const dialog = page.element.querySelector('app-confirm-dialog dialog') as HTMLDialogElement;
       const confirm = () => page.button('Excluir carteira');
       return { ...page, dialog, confirm };
     };
@@ -397,12 +531,14 @@ describe('PortfoliosPage', () => {
         .flush(null, { status: 204, statusText: 'No Content' });
       await stable();
 
-      expect(element.querySelector('dialog')).toBeNull();
+      expect(element.querySelector('app-confirm-dialog dialog')).toBeNull();
       expect(cards()).toEqual([
         'Dividendos 3 ativos · 6 operações',
         'Testes FII Sem operações ainda',
       ]);
       expect(document.activeElement?.tagName).toBe('H1');
+      // Reloaded: the deleted portfolio left "Patrimônio somado".
+      expect(http.match(TOTALS_URL)).toHaveLength(1);
     });
 
     it('treats a 404 as already deleted (another tab) and updates the list', async () => {
@@ -429,7 +565,7 @@ describe('PortfoliosPage', () => {
       http.expectOne(`${LIST_URL}/p1`).flush(problem(500), { status: 500, statusText: 'Error' });
       await stable();
 
-      expect(element.querySelector('dialog')).not.toBeNull();
+      expect(element.querySelector('app-confirm-dialog dialog')).not.toBeNull();
       expect(confirm().disabled).toBe(false);
       expect(handleError).toHaveBeenCalledTimes(1);
       expect(cards()).toHaveLength(3);
@@ -441,7 +577,7 @@ describe('PortfoliosPage', () => {
       button('Cancelar').click();
       await stable();
 
-      expect(element.querySelector('dialog')).toBeNull();
+      expect(element.querySelector('app-confirm-dialog dialog')).toBeNull();
       expect(cards()).toHaveLength(3);
       http.expectNone({ method: 'DELETE' });
     });
