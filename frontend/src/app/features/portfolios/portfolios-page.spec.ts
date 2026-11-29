@@ -133,7 +133,7 @@ describe('PortfoliosPage', () => {
     const stable = () => harness.fixture.whenStable();
     if (list !== 'pending') {
       http.expectOne({ method: 'GET', url: LIST_URL }).flush(list);
-      if (totals !== 'pending') http.expectOne(TOTALS_URL).flush(totals);
+      if (totals !== 'pending' && list.length) http.expectOne(TOTALS_URL).flush(totals);
       await stable();
     }
     const button = (name: string) =>
@@ -169,7 +169,7 @@ describe('PortfoliosPage', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  // GET /portfolios/totals goes with every load and after a deletion; the tests about it answer it themselves.
+  // GET /portfolios/totals goes after a list with a portfolio and after a deletion; the tests about it answer it.
   afterEach(() => {
     for (const request of http.match(TOTALS_URL)) request.flush(TOTALS);
     http.verify();
@@ -208,9 +208,10 @@ describe('PortfoliosPage', () => {
       ]);
       // The card has no ⓘ: the calculation is in the Detail.
       expect(element.querySelector('li app-derived-value-explainer')).toBeNull();
+      // The close of the cards is visible even if "Patrimônio somado" fails (D64c).
       expect(text(element)).toContain(
-        'Rentabilidade pelo método TWR, que desconta aportes e retiradas. Não inclui proventos; ' +
-          'renda fixa e cripto pelo custo.',
+        'Fechamento de 29/10/2026 · B3. Rentabilidade pelo método TWR, que desconta aportes e retiradas. ' +
+          'Não inclui proventos; renda fixa e cripto pelo custo.',
       );
       expect(element.querySelector('[aria-busy]')).toBeNull();
     });
@@ -243,10 +244,12 @@ describe('PortfoliosPage', () => {
       http.expectOne(TOTALS_URL).flush(problem(500), { status: 500, statusText: 'Error' });
       await stable();
 
-      expect(text(element.querySelector('header'))).toContain(
+      // An alert: after a deletion the focus is on the title, so the failure must be announced.
+      expect(text(element.querySelector('header [role="alert"]'))).toBe(
         'Patrimônio somado indisponível. Tentar de novo',
       );
       expect(cards()).toHaveLength(3);
+      expect(text(element)).toContain('Fechamento de 29/10/2026 · B3.');
       expect(handleError).not.toHaveBeenCalled(); // a 5xx is expected (U7a)
 
       button('Tentar de novo').click();
@@ -332,8 +335,11 @@ describe('PortfoliosPage', () => {
       expect(document.activeElement?.tagName).toBe('H1');
 
       http.expectOne(LIST_URL).flush(SEED);
+      // The retry also brings "Patrimônio somado": it is asked after the list.
+      http.expectOne(TOTALS_URL).flush(TOTALS);
       await stable();
       expect(cards()).toHaveLength(3);
+      expect(text(element.querySelector('header'))).toContain('Patrimônio somado: R$ 21.355,90');
       expect(handleError).not.toHaveBeenCalled();
     });
 

@@ -6,6 +6,7 @@ import {
   ErrorHandler,
   Injector,
   afterNextRender,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -132,7 +133,8 @@ export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[]
                 </p>
               }
               @case ('error') {
-                <p class="text-body-md text-secondary">
+                <!-- Announced: after a deletion the focus is on the title, not here. -->
+                <p role="alert" class="text-body-md text-secondary">
                   Patrimônio somado indisponível.
                   <button
                     type="button"
@@ -284,6 +286,9 @@ export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[]
               }
             </ul>
             <p class="text-caption text-secondary">
+              @if (closeDate(); as date) {
+                {{ closeLine(date) }}.
+              }
               Rentabilidade pelo método TWR, que desconta aportes e retiradas. Não inclui proventos;
               renda fixa e cripto pelo custo.
             </p>
@@ -360,8 +365,12 @@ export class PortfoliosPage {
     name: ['', Validators.required],
   });
 
-  /** GET /portfolios/totals (USER_EQUITY): shown once the list has a portfolio. */
+  /** GET /portfolios/totals (USER_EQUITY): called after the list, when it has a portfolio, so a retry covers both. */
   protected readonly totals = remote(() => this.service.totals());
+  /** Close of the market numbers of the cards (D64c), visible even when "Patrimônio somado" fails. */
+  protected readonly closeDate = computed(
+    () => this.portfolios().find((p) => p.marketData)?.marketData?.closeDate,
+  );
 
   protected readonly skeletonCards = [1, 2, 3];
   protected readonly money = formatMoney;
@@ -373,7 +382,6 @@ export class PortfoliosPage {
 
   constructor() {
     this.load();
-    this.totals.load();
   }
 
   protected nameError(): string | null {
@@ -427,7 +435,7 @@ export class PortfoliosPage {
       this.deleting.set(false);
       this.toDelete.set(null);
       this.portfolios.update((list) => list.filter(({ id }) => id !== portfolio.id));
-      this.totals.load(); // its equity left the sum
+      if (this.portfolios().length) this.totals.load(); // its equity left the sum
       // The card that opened the dialog no longer exists.
       this.focus('h1');
     };
@@ -451,6 +459,7 @@ export class PortfoliosPage {
         clearTimeout(timer);
         this.portfolios.set(list);
         this.status.set('ready');
+        if (list.length) this.totals.load();
       },
       // Any failure, connection included (the shell banner shows it too): the card lets the user load again. An
       // unexpected one (not expectedFailure) also goes to the ErrorHandler.

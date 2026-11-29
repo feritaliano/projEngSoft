@@ -86,7 +86,6 @@ describe('App (routes and startup)', () => {
 
     await harness.navigateByUrl('/');
     http.expectOne(`${environment.apiRootUrl}/api/v1/portfolios`).flush([]);
-    http.expectOne(`${environment.apiRootUrl}/api/v1/portfolios/totals`); // S1+: the list also asks for it
 
     expect(TestBed.inject(Router).url).toBe('/carteiras');
     expect(harness.routeNativeElement?.querySelector('header nav')).not.toBeNull();
