@@ -190,7 +190,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-test('the screens with tables do not scroll sideways at 320 px (handoff U5, reflow)', async ({
+test('the List, Detail, History and Catalog do not scroll sideways at 320 px (handoff U5, reflow)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 844 });
