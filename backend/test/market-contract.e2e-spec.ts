@@ -17,8 +17,6 @@ describe('S1+ market routes (E2E, D64)', () => {
   const ROUTES = [
     '/api/v1/assets/PETR4/quotes',
     '/api/v1/assets/PETR4/performance?period=P5Y',
-  ];
-  const PORTFOLIO_ROUTES = [
     '/api/v1/portfolios/totals',
     `/api/v1/portfolios/${ANY_PORTFOLIO}/allocation`,
     `/api/v1/portfolios/${ANY_PORTFOLIO}/evolution`,
@@ -35,12 +33,9 @@ describe('S1+ market routes (E2E, D64)', () => {
     await app.close();
   });
 
-  it.each([...ROUTES, ...PORTFOLIO_ROUTES])(
-    '%s needs a session (D59)',
-    async (route) => {
-      await http().get(route).expect(401);
-    },
-  );
+  it.each(ROUTES)('%s needs a session (D59)', async (route) => {
+    await http().get(route).expect(401);
+  });
 
   it.each(['quotes', 'performance'])(
     '%s rejects a period outside MarketPeriod with the field (D56)',

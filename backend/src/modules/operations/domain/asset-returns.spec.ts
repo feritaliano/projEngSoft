@@ -13,8 +13,8 @@ const rows = (pairs: [string, string][]) =>
 const closesOf = (pairs: [string, string][]): ClosePoint[] =>
   pairs.map(([date, close]) => ({ date, close }));
 
-const round = (value: string | null | undefined, places = 6) =>
-  value == null ? value : new Decimal(value).toFixed(places);
+const round = (value: string | null | undefined) =>
+  value == null ? value : new Decimal(value).toFixed(6);
 const inputsOf = (value: DerivedValue | null | undefined) =>
   value?.inputs.map((input) => [input.name, input.value, input.referenceDate]);
 
