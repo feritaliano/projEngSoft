@@ -14,6 +14,10 @@ import {
   IngestionRuns,
   MarketSources,
 } from '../src/modules/ingestion/domain/ingestion-run';
+import {
+  addDays,
+  weekdaysBetween,
+} from '../src/modules/ingestion/domain/business-days';
 import { ORPHAN_RUN_ERROR } from '../src/modules/ingestion/infrastructure/prisma-ingestion-runs';
 import { IngestionModule } from '../src/modules/ingestion/ingestion.module';
 import { LatestCloseDate } from '../src/modules/market-data/domain/market-data';
@@ -29,7 +33,11 @@ import {
   IBOV_TEXT,
   IPCA_TEXT,
 } from './factories/market-files.factory';
-import { download, FakeMarketSources } from './fakes/ingestion-fakes';
+import {
+  cotahistOf,
+  download,
+  FakeMarketSources,
+} from './fakes/ingestion-fakes';
 import { truncateAllTables } from './utils/database';
 import { runSqlFile } from './utils/sql-file';
 
@@ -395,59 +403,58 @@ describe('Market data ingestion (integration, K6, D64)', () => {
              ('B3_COTAHIST', 'SUCCEEDED', '2026-01-05', '2026-01-05', '2026-01-05', 'old.zip', ${'b'.repeat(64)}, NULL),
              ('B3_COTAHIST', 'NO_FILE', '2026-11-20', '2026-11-20', '2026-11-20', NULL, NULL, NULL)`;
 
-    const outcomes = await app.get(DailyIngestion).run(day('2026-11-25'));
+    // Without quotes the catch-up is the trading day alone; the catch-up over the seed is the next test.
+    await prisma.$executeRaw`DELETE FROM quotes`;
 
-    // The last run of each source (the quotes also catch up the days after the seed).
-    const last = new Map(outcomes.map((o) => [o.source, o.status]));
-    expect([...last]).toEqual([
+    const { outcomes } = await app.get(DailyIngestion).run(day('2026-11-25'));
+
+    expect(outcomes.map((o) => [o.source, o.status])).toEqual([
       ['B3_COTAHIST', 'SUCCEEDED'],
       ['B3_IBOV', 'SUCCEEDED'],
       ['BCB_SGS_CDI', 'SUCCEEDED'],
       ['BCB_SGS_IPCA', 'SUCCEEDED'],
     ]);
     // Old NO_FILE and FAILED gone; the old SUCCEEDED (idempotency key) and the recent NO_FILE stay.
-    const cotahist = (await runsOf('B3_COTAHIST')).map((r) => [
-      r.status,
-      r.referenceDate,
-    ]);
-    expect(cotahist.slice(0, 2)).toEqual([
+    expect(
+      (await runsOf('B3_COTAHIST')).map((r) => [r.status, r.referenceDate]),
+    ).toEqual([
       ['SUCCEEDED', '2026-01-05'],
       ['NO_FILE', '2026-11-20'],
+      ['SUCCEEDED', '2026-11-25'],
     ]);
-    expect(cotahist.at(-1)).toEqual(['SUCCEEDED', '2026-11-25']);
   });
 
   it('the daily ingestion recovers the trading days missed since the last close, and a second run changes nothing (D64c)', async () => {
     answerIndexes();
-    // The seed (BD-4) has quotes up to 12/11; the fixture of 25/11 also serves as the file of 13/11.
+    // The seed (BD-4) has quotes up to 12/11; anything after it is removed so the gap is known.
     await prisma.$executeRaw`DELETE FROM quotes WHERE quote_date > '2026-11-12'`;
-    sources.answers.set(
-      'cotahist:2026-11-13',
-      download(
-        'COTAHIST_D13112026.TXT',
-        readFileSync(COTAHIST_DAILY_TXT, 'latin1').replaceAll(
-          '20261125',
-          '20261113',
-        ),
-      ),
+    const latest = await app.get(LatestCloseDate).get();
+    if (!latest) throw new Error('The seed has no quotes');
+    const missing = weekdaysBetween(addDays(latest, 1), day('2026-11-25')).map(
+      String,
     );
+    // Every missing weekday has its file except 20/11 (Consciência Negra, no trading).
+    const HOLIDAY = '2026-11-20';
+    for (const d of missing) {
+      if (d !== HOLIDAY) sources.answers.set(`cotahist:${d}`, cotahistOf(d));
+    }
     const daily = app.get(DailyIngestion);
 
-    const outcomes = await daily.run(day('2026-11-25'), ['B3_COTAHIST']);
-
-    // 16–24/11 have no file in the fakes: past days without file are holidays, passed.
-    expect(outcomes.map((o) => [o.referenceDate, o.status])).toEqual([
-      ['2026-11-13', 'SUCCEEDED'],
-      ...[16, 17, 18, 19, 20, 23, 24].map((d) => [`2026-11-${d}`, 'NO_FILE']),
-      ['2026-11-25', 'SUCCEEDED'],
+    const { outcomes, pending } = await daily.run(day('2026-11-25'), [
+      'B3_COTAHIST',
     ]);
-    expect(await quoteOf('PETR4', '2026-11-13')).toHaveLength(1);
+
+    expect(outcomes.map((o) => [o.referenceDate, o.status])).toEqual(
+      missing.map((d) => [d, d === HOLIDAY ? 'NO_FILE' : 'SUCCEEDED']),
+    );
+    expect(pending).toEqual([]);
+    expect(await quoteOf('PETR4', missing[0])).toHaveLength(1);
     expect(String(await app.get(LatestCloseDate).get())).toBe('2026-11-25');
 
     const before = await snapshot();
     const again = await daily.run(day('2026-11-25'), ['B3_COTAHIST']);
 
-    expect(again).toEqual([
+    expect(again.outcomes).toEqual([
       expect.objectContaining({ status: 'SUCCEEDED', alreadyLoaded: true }),
     ]);
     expect(await snapshot()).toEqual(before);

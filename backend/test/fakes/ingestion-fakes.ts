@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { LocalDate } from '../../src/shared/domain/local-date';
 import {
   type IndexPoint,
@@ -21,7 +22,7 @@ import {
   type SourceLock,
   SourceLocks,
 } from '../../src/modules/ingestion/domain/ingestion-run';
-import { linesOf } from '../factories/market-files.factory';
+import { COTAHIST_DAILY_TXT, linesOf } from '../factories/market-files.factory';
 
 export interface FakeRun {
   readonly id: string;
@@ -133,6 +134,33 @@ export function download(
   encoding: BufferEncoding = 'latin1',
 ): Download {
   return { fileName, bytes: Buffer.from(text, encoding) };
+}
+
+/** The daily COTAHIST excerpt of 25/11 moved to another trading day (header and quote dates), as a TXT. */
+export function cotahistOf(iso: string): Download {
+  return download(
+    `COTAHIST_D${iso.split('-').reverse().join('')}.TXT`,
+    readFileSync(COTAHIST_DAILY_TXT, 'latin1').replaceAll(
+      '20261125',
+      iso.replaceAll('-', ''),
+    ),
+  );
+}
+
+/** A close of PETR4 on the date: quotes loaded up to it, as the seed or an earlier run leaves them. */
+export function closeOn(quotes: InMemoryQuoteWriter, iso: string) {
+  return quotes.upsert([
+    {
+      assetId: 'petr4',
+      date: iso,
+      open: '1',
+      high: '1',
+      low: '1',
+      close: '1',
+      volume: '1',
+      tradesCount: 1,
+    },
+  ]);
 }
 
 function sha256Of(bytes: Buffer): string {
