@@ -19,7 +19,10 @@
 - [x] **Agente de banco: BD-4** (26–27/11): histórico de cotações e de CDI, IPCA e IBOV no seed. **Feito (PR #64).**
 - [x] **Agente de backend: K6** (25–27/11): ingestão diária no worker (COTAHIST, BCB, IBOV). **Feito (PR #65).**
 - [x] **Agente de backend: contrato da API** do K7 e do K8, **mesclado até 26/11**. Se não sair, você é avisado no mesmo dia. **Feito (PR #68, mesclado em 28/11, com atraso; Aviso-C dado em 27/11).**
-- [ ] **Agente de backend: K7** (B8, B9, B10, B11) e **K8** (C2, C3), 26–30/11. **K7 mesclado até 30/11**; senão, aviso no mesmo dia.
+- [x] **Agente de backend: K7** (B8, B9, B10, B11), **mesclado até 30/11**. **Feito (PR #70, mesclado em 28/11).** TWR conferida contra um cálculo independente (G-S2a atendido; o B10 fica). Nenhum evento corporativo fora da lista da seção 6.2 de `fontes-poc.md`.
+- [x] **Agente de backend: K6-fix** (28/11): o worker recupera os pregões perdidos (D64c). **Feito (PR #71).**
+- [x] **Agentes de banco e de backend: IDX** (28/11): índice de `quotes(quote_date)` a partir da medição do K7, sem cache. **Feito (PR #72).**
+- [ ] **Agente de backend: K8** (C2, C3), 26–30/11.
 ## 2. Agora (até 30/11)
 - [x] ~~Agente de banco: P4 (relatório da Parte 2)~~, gerado em 24/11 (`database/entrega/`).
 - [ ] **Você: enviar a Parte 2 até 30/11** (prazo da disciplina: 07/12): `BD_Parte2_CarteiraB3.pdf` e os dois `.sql` de `database/entrega/`.
