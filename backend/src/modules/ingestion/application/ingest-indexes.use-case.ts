@@ -21,9 +21,16 @@ import {
 /** Bronze folders (data/raw/<folder>/<year>/). */
 export const SGS_FOLDER = 'bcb-sgs';
 export const IBOV_FOLDER = 'b3-indices';
-/** Days of SGS data a daily run asks for: CDI of a day is published the next one; IPCA about 10 days after the month. */
-export const DAILY_CDI_WINDOW_DAYS = 30;
-export const DAILY_IPCA_WINDOW_DAYS = 120;
+/**
+ * Calendar days a daily run reaches back at least: CDI and Ibovespa, and IPCA, whose month (dated on the 1st) comes out
+ * about IPCA_LAG_DAYS later. When the quotes miss days from earlier on, the windows start there (IPCA that lag before).
+ * The upsert leaves equal values alone (D27).
+ */
+export const DAILY_INDEX_WINDOW_DAYS = 90;
+export const DAILY_IPCA_WINDOW_DAYS = 150;
+export const IPCA_LAG_DAYS = 40;
+/** The SGS answers at most 10 years of a daily series per query; 3650 days is always less. */
+export const SGS_DAILY_MAX_DAYS = 3650;
 
 const yearOf = (date: LocalDate) => Number(date.toString().slice(0, 4));
 
@@ -106,20 +113,44 @@ export class IngestIndexes {
     });
   }
 
-  /** The daily runs of the indexes for a trading day: recent SGS windows and the Ibovespa of the day. */
+  /**
+   * The daily runs of the indexes for a trading day, from its window or from `since` (the first day the quotes miss),
+   * whichever is earlier. The Ibovespa loads each earlier year of the period from its file, then the year of the day.
+   */
   async daily(
     source: 'BCB_SGS_CDI' | 'BCB_SGS_IPCA' | 'B3_IBOV',
     day: LocalDate,
-  ): Promise<RunOutcome> {
+    since: LocalDate = day,
+  ): Promise<RunOutcome[]> {
+    const earliest = (...dates: LocalDate[]) =>
+      dates.reduce((min, date) => (min.isAfter(date) ? date : min));
+    const from = earliest(addDays(day, -DAILY_INDEX_WINDOW_DAYS), since);
     switch (source) {
-      case 'BCB_SGS_CDI':
-        return this.sgs('CDI', addDays(day, -DAILY_CDI_WINDOW_DAYS), day);
-      case 'BCB_SGS_IPCA':
-        return this.sgs('IPCA', addDays(day, -DAILY_IPCA_WINDOW_DAYS), day);
-      case 'B3_IBOV':
-        return this.ibov(LocalDate.parse(`${yearOf(day)}-01-01`), day, {
-          requireDay: true,
-        });
+      case 'BCB_SGS_CDI': {
+        const limit = addDays(day, -SGS_DAILY_MAX_DAYS);
+        return [await this.sgs('CDI', from.isAfter(limit) ? from : limit, day)];
+      }
+      case 'BCB_SGS_IPCA': {
+        const ipcaFrom = earliest(
+          addDays(day, -DAILY_IPCA_WINDOW_DAYS),
+          addDays(since, -IPCA_LAG_DAYS),
+        );
+        return [await this.sgs('IPCA', ipcaFrom, day)];
+      }
+      case 'B3_IBOV': {
+        const runs: RunOutcome[] = [];
+        for (let year = yearOf(from); year < yearOf(day); year++) {
+          const start =
+            year === yearOf(from) ? from : LocalDate.parse(`${year}-01-01`);
+          runs.push(await this.ibov(start, LocalDate.parse(`${year}-12-31`)));
+        }
+        runs.push(
+          await this.ibov(LocalDate.parse(`${yearOf(day)}-01-01`), day, {
+            requireDay: true,
+          }),
+        );
+        return runs;
+      }
     }
   }
 

@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { LocalDate } from '../../src/shared/domain/local-date';
+import { readFileSync } from 'node:fs';
+import { LocalDate } from '../../src/shared/domain/local-date';
 import {
   type IndexPoint,
   IndexValueWriter,
+  LatestCloseDate,
   type MarketIndexCode,
   type QuotedAsset,
   QuoteWriter,
@@ -20,7 +22,7 @@ import {
   type SourceLock,
   SourceLocks,
 } from '../../src/modules/ingestion/domain/ingestion-run';
-import { linesOf } from '../factories/market-files.factory';
+import { COTAHIST_DAILY_TXT, linesOf } from '../factories/market-files.factory';
 
 export interface FakeRun {
   readonly id: string;
@@ -134,6 +136,33 @@ export function download(
   return { fileName, bytes: Buffer.from(text, encoding) };
 }
 
+/** The daily COTAHIST excerpt of 25/11 moved to another trading day (header and quote dates), as a TXT. */
+export function cotahistOf(iso: string): Download {
+  return download(
+    `COTAHIST_D${iso.split('-').reverse().join('')}.TXT`,
+    readFileSync(COTAHIST_DAILY_TXT, 'latin1').replaceAll(
+      '20261125',
+      iso.replaceAll('-', ''),
+    ),
+  );
+}
+
+/** A close of PETR4 on the date: quotes loaded up to it, as the seed or an earlier run leaves them. */
+export function closeOn(quotes: InMemoryQuoteWriter, iso: string) {
+  return quotes.upsert([
+    {
+      assetId: 'petr4',
+      date: iso,
+      open: '1',
+      high: '1',
+      low: '1',
+      close: '1',
+      volume: '1',
+      tradesCount: 1,
+    },
+  ]);
+}
+
 function sha256Of(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
@@ -199,6 +228,30 @@ export class InMemoryQuoteWriter extends QuoteWriter {
       this.rows.set(key, row);
     }
     return Promise.resolve(written);
+  }
+}
+
+/** The last quote date of an InMemoryQuoteWriter, as PrismaLatestCloseDate reads it from quotes. */
+export class InMemoryLatestCloseDate extends LatestCloseDate {
+  constructor(private readonly quotes: InMemoryQuoteWriter) {
+    super();
+  }
+
+  get(): Promise<LocalDate | null> {
+    return this.latest(() => true);
+  }
+
+  before(date: LocalDate): Promise<LocalDate | null> {
+    return this.latest((day) => day < date.toString());
+  }
+
+  private latest(keep: (day: string) => boolean): Promise<LocalDate | null> {
+    const dates = [...this.quotes.rows.values()]
+      .map((row) => row.date)
+      .filter(keep)
+      .sort();
+    const last = dates.at(-1);
+    return Promise.resolve(last ? LocalDate.parse(last) : null);
   }
 }
 
