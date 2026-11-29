@@ -402,6 +402,7 @@ model Quote {
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict)
 
   @@id([assetId, quoteDate])
+  @@index([quoteDate], map: "quotes_quote_date_idx")
   @@map("quotes")
   @@schema("public")
 }
