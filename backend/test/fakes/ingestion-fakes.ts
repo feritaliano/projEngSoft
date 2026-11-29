@@ -238,7 +238,18 @@ export class InMemoryLatestCloseDate extends LatestCloseDate {
   }
 
   get(): Promise<LocalDate | null> {
-    const dates = [...this.quotes.rows.values()].map((row) => row.date).sort();
+    return this.latest(() => true);
+  }
+
+  before(date: LocalDate): Promise<LocalDate | null> {
+    return this.latest((day) => day < date.toString());
+  }
+
+  private latest(keep: (day: string) => boolean): Promise<LocalDate | null> {
+    const dates = [...this.quotes.rows.values()]
+      .map((row) => row.date)
+      .filter(keep)
+      .sort();
     const last = dates.at(-1);
     return Promise.resolve(last ? LocalDate.parse(last) : null);
   }
