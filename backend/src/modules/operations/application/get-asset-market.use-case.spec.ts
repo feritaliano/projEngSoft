@@ -57,7 +57,7 @@ function setup(closeDate: string | null) {
     ),
   };
   const indexes = {
-    valuesUntil: jest.fn((code: MarketIndexCode) =>
+    valuesUntil: jest.fn((code: MarketIndexCode, _until: LocalDate) =>
       Promise.resolve(
         code === 'IBOV'
           ? [
@@ -108,11 +108,11 @@ describe('GetAssetMarket (C2, C3, D64)', () => {
 
     const result = await useCase.performanceOf('PETR4', 'P1M');
 
-    expect(indexes.valuesUntil.mock.calls.map(([code]) => code)).toEqual([
-      'CDI',
-      'IPCA',
-      'IBOV',
-    ]);
+    const until = LocalDate.parse('2026-11-12');
+    expect(indexes.valuesUntil).toHaveBeenCalledTimes(3);
+    for (const code of ['CDI', 'IPCA', 'IBOV']) {
+      expect(indexes.valuesUntil).toHaveBeenCalledWith(code, until);
+    }
     expect(result.series.map((point) => [point.date, point.ibov])).toEqual([
       ['2026-11-12', '1'],
     ]);
