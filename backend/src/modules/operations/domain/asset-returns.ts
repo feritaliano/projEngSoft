@@ -53,8 +53,8 @@ export interface AssetPerformance {
 }
 
 /**
- * A window [from, to] of the asset, measured close to close from `base`: the last close at or before `from`; for MAX,
- * the first close, `from` being its date. Null when the history starts after `from`.
+ * A window [from, to] of the asset, `to` being its last close, measured close to close from closes[baseIndex]: the last
+ * close at or before `from`; for MAX, the first close, `from` being its date. Null when the history starts after `from`.
  */
 interface Window {
   readonly from: string;
@@ -86,9 +86,11 @@ const closeChange = (start: ClosePoint, end: ClosePoint) =>
 
 /**
  * C2 (D64): the last close of the asset up to the close date of the market, its change over the previous close of the
- * asset (null on its first trading day), and the closes of the window [close date − period, close date]; a window
- * longer than the history starts at the first close. `closes` are the asset's up to `closeDate`, oldest first; none,
- * or no close date in the market, is NO_QUOTE (fixed income and crypto until S11, D55).
+ * asset (null on its first trading day), and the closes of the window [last close − period, last close]; a window
+ * longer than the history starts at the first close. Windows end at the asset's own last close, so an illiquid or
+ * suspended asset is measured over its own history. `closes` are the asset's up to `closeDate`, oldest first; none, or
+ * no close date in the market, is NO_QUOTE: crypto until S11 (D55) and an active asset never quoted (fixed income has
+ * no ticker and never gets here).
  */
 export function assetQuotes(
   closes: readonly ClosePoint[],
@@ -107,7 +109,7 @@ export function assetQuotes(
     };
   }
   const previous = closes.at(-2);
-  const from = period === 'MAX' ? null : windowStart(period, closeDate);
+  const from = period === 'MAX' ? null : windowStart(period, last.date);
   return {
     lastClose: { value: last.close, date: last.date, source: 'B3_COTAHIST' },
     dayChangePercent: previous
@@ -130,8 +132,9 @@ export function assetQuotes(
  * C3 (D64): ASSET_RETURN of each window (close to close, without dividends until S6) next to CDI, Ibovespa and IPCA over
  * the same window, as the 12 months of B10 compare them (CDI rates dated in [from, to), Ibovespa from its point at or
  * before `from`, IPCA months whole after `from`); and the chart of `period`: every close after the start close,
- * cumulative, with the benchmarks up to it. A window longer than the history is SHORT_HISTORY in the table and is
- * charted from the first close.
+ * cumulative, with the benchmarks up to it. Windows end at the asset's last close (`to`). A window longer than the
+ * history is SHORT_HISTORY in the table and is charted from the first close; with a single close the chart is empty,
+ * with SHORT_HISTORY on top.
  */
 export function assetPerformance(
   closes: readonly ClosePoint[],
@@ -173,14 +176,14 @@ export function assetPerformance(
   };
 
   const periods = RETURN_PERIODS.map((entry): AssetPeriodReturn => {
-    const window = windowOf(closes, entry, closeDate);
+    const window = windowOf(closes, entry, end.date);
     return window
       ? { period: entry, comparison: comparison(window) }
       : { period: entry, comparison: null, unavailableReason: 'SHORT_HISTORY' };
   });
 
   const chart =
-    windowOf(closes, period, closeDate) ?? windowOf(closes, 'MAX', closeDate)!;
+    windowOf(closes, period, end.date) ?? windowOf(closes, 'MAX', end.date)!;
   const base = closes[chart.baseIndex];
   const ibovStart = benchmarks.ibov.atOrBefore(chart.from);
   const ipcaFrom = plusDays(chart.from, 1);
@@ -194,5 +197,7 @@ export function assetPerformance(
         benchmarks.ibovReturn(ibovStart, chart.from, close.date)?.value ?? null,
       ipca: benchmarks.ipcaPoint(ipcaFrom, close.date, false),
     }));
-  return { periods, period, series };
+  return series.length > 0
+    ? { periods, period, series }
+    : { periods, period, series, unavailableReason: 'SHORT_HISTORY' };
 }

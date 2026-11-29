@@ -129,6 +129,57 @@ describe('assetQuotes (C2, D64)', () => {
   });
 });
 
+describe('an asset whose last close is before the close date of the market (illiquid or suspended)', () => {
+  // Last close 05/11, market closed on 12/11: the windows end at the asset's own last close.
+  const STALE = closesOf([
+    ['2026-10-02', '20.00'],
+    ['2026-10-05', '21.00'],
+    ['2026-10-20', '22.00'],
+    ['2026-11-04', '23.00'],
+    ['2026-11-05', '24.00'],
+  ]);
+
+  it('dates the last close by the asset and changes it over its previous close, by hand', () => {
+    const quotes = assetQuotes(STALE, CLOSE_DATE, 'P1M', AS_OF);
+
+    expect(quotes.lastClose?.date).toBe('2026-11-05');
+    // (24.00 − 23.00) ÷ 23.00 × 100 = 4.347826…
+    expect(round(quotes.dayChangePercent?.value)).toBe('4.347826');
+    // One month up to 05/11: from 05/10 on.
+    expect(quotes.series.map((close) => close.date)).toEqual([
+      '2026-10-05',
+      '2026-10-20',
+      '2026-11-04',
+      '2026-11-05',
+    ]);
+  });
+
+  it('measures a window from its start up to the last close of the asset, by hand', () => {
+    const performance = assetPerformance(
+      STALE,
+      INDEXES,
+      CLOSE_DATE,
+      'P1M',
+      AS_OF,
+    );
+    const month = performance.periods[0].comparison;
+
+    expect([month?.from, month?.to]).toEqual(['2026-10-05', '2026-11-05']);
+    // (24.00 ÷ 21.00 − 1) × 100 = 14.285714…
+    expect(round(month?.value.value)).toBe('14.285714');
+    expect(inputsOf(month?.value)).toEqual([
+      ['startClose', '21.00', '2026-10-05'],
+      ['endClose', '24.00', '2026-11-05'],
+    ]);
+    expect(performance.series.map((point) => point.date)).toEqual([
+      '2026-10-20',
+      '2026-11-04',
+      '2026-11-05',
+    ]);
+    expect(performance.unavailableReason).toBeUndefined();
+  });
+});
+
 describe('assetPerformance (C3, D64)', () => {
   const performance = assetPerformance(
     CLOSES,
@@ -234,6 +285,24 @@ describe('assetPerformance (C3, D64)', () => {
     expect(
       assetPerformance(CLOSES, INDEXES, CLOSE_DATE, 'MAX', AS_OF).series,
     ).toEqual(chart.series);
+  });
+
+  it('has SHORT_HISTORY on top when the chart is empty: a single close (first trading day)', () => {
+    const single = assetPerformance(
+      closesOf([['2026-11-12', '10']]),
+      INDEXES,
+      CLOSE_DATE,
+      'P1Y',
+      AS_OF,
+    );
+
+    expect(single.series).toEqual([]);
+    expect(single.unavailableReason).toBe('SHORT_HISTORY');
+    expect(
+      single.periods.every(
+        (entry) => entry.unavailableReason === 'SHORT_HISTORY',
+      ),
+    ).toBe(true);
   });
 
   it('answers NO_QUOTE for every window and an empty chart without closes', () => {
