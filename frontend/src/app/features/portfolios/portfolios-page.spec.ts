@@ -152,11 +152,12 @@ describe('PortfoliosPage', () => {
       const { button } = await open();
 
       // jsdom applies no CSS: the classes are the breakpoint; the E2E mobile project measures the real sizes.
-      const create = button('Nova carteira').classList;
-      expect([create.contains('w-full'), create.contains('md:w-auto')]).toEqual([true, true]);
-      expect(create.contains('h-11')).toBe(true);
-      const remove = button('Excluir carteira Longo prazo').classList;
-      expect([remove.contains('size-11'), remove.contains('md:size-8')]).toEqual([true, true]);
+      expect([...button('Nova carteira').classList]).toEqual(
+        expect.arrayContaining(['w-full', 'md:w-auto', 'h-11']),
+      );
+      expect([...button('Excluir carteira Longo prazo').classList]).toEqual(
+        expect.arrayContaining(['size-11', 'md:size-8']),
+      );
     });
   });
 
