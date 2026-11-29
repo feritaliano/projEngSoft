@@ -31,7 +31,8 @@ test('lists the portfolios of the demo user and opens one from its card', async 
   await expect(card(page, 'Longo prazo')).toContainText(/\d+ ativos? · \d+ operaç(ão|ões)/);
   await expect(card(page, 'Dividendos')).toBeVisible();
   await expect(card(page, 'Testes FII')).toContainText('Sem operações ainda');
-  await expect(page.getByText('Patrimônio')).toHaveCount(0);
+  // S1+ (D64): the market numbers of each card are checked against the API in market.spec.ts.
+  await expect(card(page, 'Longo prazo')).toContainText('Patrimônio');
 
   await card(page, 'Dividendos').getByRole('link', { name: 'Dividendos' }).click();
   await expect(page).toHaveURL(/\/carteiras\/[0-9a-f-]{36}$/);

@@ -50,8 +50,8 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   // FIIs 1.518. A class without positions (BDRs) does not show.
   await expect(open).toContainText(/Ações[\s\S]*Cripto[\s\S]*ETFs[\s\S]*Renda fixa[\s\S]*FIIs/);
   await expect(open.getByText('BDRs')).toHaveCount(0);
-  // Stages after the S1 stay out of the DOM (D48).
-  await expect(page.getByText('Valor de mercado')).toHaveCount(0);
+  // The market columns of the S1+ (D64) are checked in market.spec.ts; other stages stay out of the DOM (D48).
+  await expect(page.getByRole('button', { name: 'Carteira ideal' })).toHaveCount(0);
   await expect(tabs(page).getByRole('link', { name: 'Proventos' })).toHaveCount(0);
 
   // Closed positions start collapsed (D41).
