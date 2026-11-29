@@ -73,7 +73,7 @@ export function evolutionFigure({ points }: PortfolioEvolution): Figure {
   };
 }
 
-const INDEXES = [
+export const INDEXES = [
   { key: 'cdi', name: 'CDI', color: 2, swatch: 'h-0.5 bg-chart-2' },
   { key: 'ibov', name: 'Ibovespa', color: 3, swatch: 'h-0.5 bg-chart-3' },
   { key: 'ipca', name: 'IPCA', color: 4, swatch: 'border-t-2 border-dashed border-chart-4' },

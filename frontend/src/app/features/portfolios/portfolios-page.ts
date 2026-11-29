@@ -74,6 +74,12 @@ export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[]
   const total = returns?.total;
   const year = returns?.last12Months;
   const dash = { text: '—', tone: 'neutral' as Tone };
+  let yearCaption = '';
+  if (year) {
+    yearCaption = `${formatDate(year.from)} a ${formatDate(year.to)}`;
+  } else if (returns?.last12MonthsUnavailableReason === 'SHORT_HISTORY') {
+    yearCaption = 'menos de 12 meses';
+  }
   return [
     {
       label: 'Rentabilidade total',
@@ -83,19 +89,15 @@ export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[]
     {
       label: 'Rentabilidade 12 meses',
       ...(year ? formatSignedPercent(year.value.value) : dash),
-      caption: year
-        ? `${formatDate(year.from)} a ${formatDate(year.to)}`
-        : returns?.last12MonthsUnavailableReason === 'SHORT_HISTORY'
-          ? 'menos de 12 meses'
-          : '',
+      caption: yearCaption,
     },
   ];
 }
 
 /**
  * Frame 3 (B1, RN02), single version (D48), with the S1+ (B8, B10; D64): the equity of all portfolios in the header
- * and, on each card, its equity and returns from the close of the last trading day. States: loading (skeleton after 300 ms), error with "Tentar de novo", empty (creates the first
- * portfolio) and with data; create with the field error by field + code (D56); delete through ConfirmDialog (C3).
+ * and, on each card, its equity and returns from the close of the last trading day. States: loading (skeleton after
+ * 300 ms), error with "Tentar de novo", empty (creates the first portfolio) and with data; create with the field error by field + code (D56); delete through ConfirmDialog (C3).
  */
 @Component({
   selector: 'app-portfolios-page',

@@ -42,7 +42,7 @@ import { Badge } from '../../shared/ui/badge';
 import { Icon } from '../../shared/ui/icon';
 import { LoadError, SKELETON_DELAY_MS, expectedFailure } from '../../shared/ui/load-error';
 import { MarketBlock, remote } from '../../shared/ui/market-block';
-import { evolutionFigure, missingIndexes, performanceFigure } from './portfolio-charts';
+import { INDEXES, evolutionFigure, missingIndexes, performanceFigure } from './portfolio-charts';
 import { PortfolioHeader } from './portfolio-header';
 import { PortfoliosService } from './portfolios.service';
 
@@ -61,9 +61,13 @@ export function detailSubtitle(
 }
 
 /** Caption of a return indicator: "Desde 05/01/2026 · CDI no período + 11,52%" (handoff, S1+). */
-export const returnCaption = (comparison: ReturnComparison, total: boolean): string =>
-  `${total ? `Desde ${formatDate(comparison.from)}` : `${formatDate(comparison.from)} a ${formatDate(comparison.to)}`}` +
-  ` · CDI no período ${comparison.cdi ? formatSignedPercent(comparison.cdi.value).text : '—'}`;
+export function returnCaption(comparison: ReturnComparison, total: boolean): string {
+  const period = total
+    ? `Desde ${formatDate(comparison.from)}`
+    : `${formatDate(comparison.from)} a ${formatDate(comparison.to)}`;
+  const cdi = comparison.cdi ? formatSignedPercent(comparison.cdi.value).text : '—';
+  return `${period} · CDI no período ${cdi}`;
+}
 
 interface Detail {
   portfolio: PortfolioDto;
@@ -325,10 +329,10 @@ interface Detail {
                       >
                         @if (performance.data()?.total; as total) {
                           <ul class="flex flex-col gap-1 text-caption text-secondary">
-                            @for (index of indexComparison(total); track index.label) {
+                            @for (index of indexes; track index.key) {
                               <li class="flex flex-wrap items-center gap-1">
-                                {{ index.label }} no período
-                                @if (index.value; as value) {
+                                {{ index.name }} no período
+                                @if (total[index.key]; as value) {
                                   <span class="tabular-nums text-primary">{{
                                     signedPercent(value.value).text
                                   }}</span>
@@ -829,6 +833,8 @@ export class PortfolioDetailPage {
   protected readonly signedPercent = formatSignedPercent;
   protected readonly returnCaption = returnCaption;
   protected readonly missingIndexes = missingIndexes;
+  /** CDI, Ibovespa and IPCA over the same window, each with its ⓘ (B10). */
+  protected readonly indexes = INDEXES;
   protected readonly plural = plural;
   protected readonly classOf = (type: AssetType) => ASSET_TYPE[type];
   protected readonly asPosition = (row: Position) => row;
@@ -839,12 +845,6 @@ export class PortfolioDetailPage {
   protected readonly noQuote = (row: Position) => row.unavailableReason === 'NO_QUOTE';
   /** Closed position: average price and total cost come null (RN08). */
   protected readonly moneyOrDash = (value?: string) => (value ? formatMoney(value) : '—');
-  /** CDI, Ibovespa and IPCA over the same window, each with its ⓘ (B10). */
-  protected readonly indexComparison = (total: ReturnComparison) => [
-    { label: 'CDI', value: total.cdi },
-    { label: 'Ibovespa', value: total.ibov },
-    { label: 'IPCA', value: total.ipca },
-  ];
   /** "Ações · 39,7% da carteira" once the allocation came (B9); the class name alone until then. */
   protected readonly groupTitle = (type: AssetType) => {
     const share = this.allocation.data()?.byClass.find((c) => c.assetType === type);
