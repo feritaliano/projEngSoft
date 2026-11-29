@@ -65,6 +65,19 @@ export interface PortfolioValuations {
 
 const NO_CLOSES: readonly ClosePoint[] = [];
 
+/** CDI, IPCA and Ibovespa up to the close date (B10, C3). */
+export async function indexesUntil(
+  reader: IndexValueReader,
+  until: LocalDate,
+): Promise<MarketIndexes> {
+  const [cdi, ipca, ibov] = await Promise.all([
+    reader.valuesUntil('CDI', until),
+    reader.valuesUntil('IPCA', until),
+    reader.valuesUntil('IBOV', until),
+  ]);
+  return { cdi, ipca, ibov };
+}
+
 /**
  * S1+ (D64): market numbers of whole portfolios from their operations (RN09), the closes of quotes up to the last close
  * date and the indexes, all read through the market-data ports. Ownership is the caller's: the ids
@@ -120,7 +133,9 @@ export class PortfolioValuation {
       closeDate
         ? this.quotes.closesUntil(assetIds, closeDate)
         : new Map<string, readonly ClosePoint[]>(),
-      options.history && closeDate ? this.indexesUntil(closeDate) : null,
+      options.history && closeDate
+        ? indexesUntil(this.indexes, closeDate)
+        : null,
     ]);
     const until = closeDate?.toString() ?? null;
     const closing = until
@@ -209,14 +224,5 @@ export class PortfolioValuation {
         invested: day.invested.toFixed(),
       })),
     };
-  }
-
-  private async indexesUntil(until: LocalDate): Promise<MarketIndexes> {
-    const [cdi, ipca, ibov] = await Promise.all([
-      this.indexes.valuesUntil('CDI', until),
-      this.indexes.valuesUntil('IPCA', until),
-      this.indexes.valuesUntil('IBOV', until),
-    ]);
-    return { cdi, ipca, ibov };
   }
 }

@@ -63,7 +63,8 @@ interface Window {
   readonly ipcaFrom: string;
 }
 
-class Benchmarks {
+/** CDI, Ibovespa and IPCA over a window, as compared with the portfolio (B10) and the asset (C3). */
+export class Benchmarks {
   private readonly cdi: CompoundedRates;
   private readonly ipca: CompoundedRates;
   readonly ibov: IndexLevels;

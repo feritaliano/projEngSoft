@@ -220,7 +220,7 @@ export class PortfolioPerformanceDto extends PortfolioReturnsDto {
   marketData: MarketDataDto;
 }
 
-// Asset page (C2, C3), filled by K8. Here and not in reference-data or market-data while DerivedValueDto lives in
+// Asset page (C2, C3). Here and not in reference-data or market-data while DerivedValueDto lives in
 // operations (BK-4 moves it to shared): a module imports only application and domain of another.
 
 const PERIOD_PROPERTY = {
@@ -228,7 +228,7 @@ const PERIOD_PROPERTY = {
   enumName: 'MarketPeriod',
   example: 'P1Y',
   description:
-    'Window up to the close date: P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).',
+    'Window up to the last close of the asset (the close date, for an asset traded on it): P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).',
 } as const;
 
 export class AssetPeriodQueryDto {
@@ -320,11 +320,15 @@ export class AssetPerformanceDto {
   @ApiProperty({
     type: [ReturnPointDto],
     description:
-      'Chart of `period`: one point per trading day, cumulative since its start; a window longer than the history starts at the first close; empty with NO_QUOTE.',
+      'Chart of `period`: one point per trading day, cumulative since its start; a window longer than the history starts at the first close; empty with NO_QUOTE, or SHORT_HISTORY with a single close.',
   })
   series: ReturnPointDto[];
 
-  @ApiPropertyOptional(UNAVAILABLE_REASON_PROPERTY)
+  @ApiPropertyOptional({
+    ...UNAVAILABLE_REASON_PROPERTY,
+    description:
+      'Present only when the chart is empty: NO_QUOTE (no close for the asset up to the date: crypto until S11, D55), or SHORT_HISTORY with a single close.',
+  })
   unavailableReason?: UnavailableReason;
 
   @ApiProperty({ type: MarketDataDto })

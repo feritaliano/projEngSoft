@@ -1493,7 +1493,7 @@
     },
     "/api/v1/assets/{ticker}/quotes": {
       "get": {
-        "description": "S1+ (D64) contract: 501 until K8 implements it.",
+        "description": "From the closes loaded up to the last close date of the market (marketData.closeDate), COTAHIST not adjusted for splits (D64b). Crypto has no closes until S11: NO_QUOTE (D55).",
         "operationId": "AssetMarketController_quotes",
         "parameters": [
           {
@@ -1509,7 +1509,7 @@
             "name": "period",
             "required": false,
             "in": "query",
-            "description": "Window up to the close date: P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
+            "description": "Window up to the last close of the asset (the close date, for an asset traded on it): P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
             "schema": {
               "default": "P1Y",
               "example": "P1Y",
@@ -1561,16 +1561,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "S1+ (D64) contract: 501 until K8 implements it.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "summary": "Last close, day change and closes of a window (C2)",
@@ -1581,7 +1571,7 @@
     },
     "/api/v1/assets/{ticker}/performance": {
       "get": {
-        "description": "S1+ (D64) contract: 501 until K8 implements it.",
+        "description": "From the closes loaded up to the last close date of the market (marketData.closeDate), COTAHIST not adjusted for splits (D64b). Crypto has no closes until S11: NO_QUOTE (D55).",
         "operationId": "AssetMarketController_performance",
         "parameters": [
           {
@@ -1597,7 +1587,7 @@
             "name": "period",
             "required": false,
             "in": "query",
-            "description": "Window up to the close date: P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
+            "description": "Window up to the last close of the asset (the close date, for an asset traded on it): P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
             "schema": {
               "default": "P1Y",
               "example": "P1Y",
@@ -1642,16 +1632,6 @@
           },
           "404": {
             "description": "No active asset with this ticker (fixed income has no ticker: no asset page until S11).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "S1+ (D64) contract: 501 until K8 implements it.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3596,7 +3576,7 @@
           },
           "period": {
             "example": "P1Y",
-            "description": "Window up to the close date: P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
+            "description": "Window up to the last close of the asset (the close date, for an asset traded on it): P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MarketPeriod"
@@ -3628,7 +3608,7 @@
         "properties": {
           "period": {
             "example": "P1Y",
-            "description": "Window up to the close date: P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
+            "description": "Window up to the last close of the asset (the close date, for an asset traded on it): P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MarketPeriod"
@@ -3671,7 +3651,7 @@
           },
           "period": {
             "example": "P1Y",
-            "description": "Window up to the close date: P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
+            "description": "Window up to the last close of the asset (the close date, for an asset traded on it): P1M, P6M, P1Y, P2Y, P5Y (ISO 8601 durations) or MAX (the whole history loaded).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MarketPeriod"
@@ -3679,14 +3659,14 @@
             ]
           },
           "series": {
-            "description": "Chart of `period`: one point per trading day, cumulative since its start; a window longer than the history starts at the first close; empty with NO_QUOTE.",
+            "description": "Chart of `period`: one point per trading day, cumulative since its start; a window longer than the history starts at the first close; empty with NO_QUOTE, or SHORT_HISTORY with a single close.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReturnPoint"
             }
           },
           "unavailableReason": {
-            "description": "Present only when the close or the return is null, and why: NO_QUOTE = no close for the asset up to the date (fixed income and crypto until S11, D55), it goes by its cost (\"sem cotação\"); SHORT_HISTORY = history shorter than the window. A day change (and its percentage) can also be null without a reason: units held on the previous trading day without any close up to it, or, for the percentage, a zero base (nothing held on the previous trading day and nothing bought).",
+            "description": "Present only when the chart is empty: NO_QUOTE (no close for the asset up to the date: crypto until S11, D55), or SHORT_HISTORY with a single close.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UnavailableReason"
