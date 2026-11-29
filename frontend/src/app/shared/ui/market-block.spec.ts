@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ErrorHandler, Injector, runInInjectionContext } from '@angular/core';
+import {
+  Component,
+  EnvironmentInjector,
+  ErrorHandler,
+  Injector,
+  createEnvironmentInjector,
+  runInInjectionContext,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { text } from '../../../testing/text';
@@ -95,6 +102,17 @@ describe('remote (one call of a block, its own state)', () => {
     calls[1].next('ok');
     expect(block.status()).toBe('ready');
     expect(block.data()).toBe('ok');
+  });
+
+  it('drops the call and the skeleton timer when the page goes away', () => {
+    const call = new Subject<string>();
+    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const block = runInInjectionContext(injector, () => remote(() => call));
+
+    block.load();
+    expect(call.observed).toBe(true);
+    injector.destroy();
+    expect(call.observed).toBe(false);
   });
 
   it('shows a 5xx as an error without reporting it; anything else also goes to the ErrorHandler (U7a)', () => {

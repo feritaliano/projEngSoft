@@ -1,8 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { chartTesting } from '../../../testing/charts';
 import { text } from '../../../testing/text';
-import { ChartFigure, ChartStyle, DataTable, LegendItem } from './chart-figure';
+import { ChartFigure, ChartStyle, DataTable, ECHARTS_LOADER, LegendItem } from './chart-figure';
 
 @Component({
   imports: [ChartFigure],
@@ -70,6 +70,37 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     toggle.click();
     await fixture.whenStable();
     expect(element.querySelector('table')).toBeNull();
+  });
+
+  it('a chunk of ECharts that fails to load becomes a message; a network failure is not reported (U7a)', async () => {
+    const handleError = vi.fn();
+    TestBed.overrideProvider(ECHARTS_LOADER, {
+      useValue: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
+    }).overrideProvider(ErrorHandler, { useValue: { handleError } });
+    const fixture = await render();
+    // ngx-echarts starts the chart in a timeout after the view.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(text(element.querySelector('[role="alert"]'))).toBe(
+      'Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”.',
+    );
+    expect(element.querySelector('[role="img"]')).toBeNull();
+    expect(text(element.querySelector('button'))).toBe('Ver tabela de dados');
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('reports a failure of the chunk that is not the network (a bug of the front)', async () => {
+    const handleError = vi.fn();
+    TestBed.overrideProvider(ECHARTS_LOADER, {
+      useValue: () => Promise.reject(new Error('broken chunk')),
+    }).overrideProvider(ErrorHandler, { useValue: { handleError } });
+    const fixture = await render();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await fixture.whenStable();
+
+    expect(handleError).toHaveBeenCalledTimes(1);
   });
 
   it('builds the option with the tokens of the theme, again when the theme or the width changes', async () => {

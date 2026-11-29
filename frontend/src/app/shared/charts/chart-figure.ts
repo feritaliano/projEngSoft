@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ErrorHandler,
   InjectionToken,
+  Injectable,
   computed,
   inject,
   input,
@@ -62,16 +64,37 @@ function readStyle(compact: boolean): ChartStyle {
 let nextId = 0;
 
 /**
- * A chart of the S1+ with its accessible alternative (handoff, "Gráficos e alternativa acessível"): legend in text,
- * the drawing hidden from screen readers inside a role="img" with the summary, the source note (projected) and the
- * button "Ver tabela de dados" with the same points in a table. The option is rebuilt when the theme or the width
- * changes, so the colors follow the tokens of the theme.
+ * Loads ECharts for one chart. A chunk that fails to come (network, a deploy that changed its name) turns into a
+ * message instead of a blank box, and the promise stays pending so nothing goes unhandled; a network failure is
+ * expected (U7a), anything else also goes to the ErrorHandler.
+ */
+@Injectable()
+class ChartLoad {
+  private readonly loader = inject(ECHARTS_LOADER);
+  private readonly errors = inject(ErrorHandler);
+  readonly failed = signal(false);
+  readonly load = () =>
+    this.loader().catch((error: unknown) => {
+      this.failed.set(true);
+      // A dynamic import that cannot fetch its chunk rejects with a TypeError.
+      if (!(error instanceof TypeError)) this.errors.handleError(error);
+      return new Promise<never>(() => undefined);
+    });
+}
+
+/**
+ * A chart of the S1+ with its accessible alternative (handoff, "Gráficos (ngx-echarts) e alternativa acessível"):
+ * legend in text (aria-hidden: the summary and the table say it), the drawing hidden from screen readers inside a
+ * role="img" with the summary, the source note (projected) and the button "Ver tabela de dados" with the same points
+ * in a table. The option is rebuilt when the theme changes or the width crosses 768 px, so the colors follow the
+ * tokens of the theme.
  */
 @Component({
   selector: 'app-chart-figure',
   imports: [NgxEchartsDirective],
   providers: [
-    { provide: NGX_ECHARTS_CONFIG, useFactory: () => ({ echarts: inject(ECHARTS_LOADER) }) },
+    ChartLoad,
+    { provide: NGX_ECHARTS_CONFIG, useFactory: () => ({ echarts: inject(ChartLoad).load }) },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-3' },
@@ -84,9 +107,23 @@ let nextId = 0;
         </li>
       }
     </ul>
-    <div role="img" [attr.aria-label]="summary()">
-      <div echarts aria-hidden="true" class="h-50 md:h-64" [options]="option()"></div>
-    </div>
+    @if (chart.failed()) {
+      <!-- shortcut: text not in claude/microcopy.md yet; UX-2 to confirm it in section 12. -->
+      <p role="alert" class="text-body-sm text-secondary">
+        Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”.
+      </p>
+    } @else {
+      <div role="img" [attr.aria-label]="summary()">
+        <!-- An option ECharts refuses is a bug of the front: it goes to the ErrorHandler, not only to the console. -->
+        <div
+          echarts
+          aria-hidden="true"
+          class="h-50 md:h-64"
+          [options]="option()"
+          (optionsError)="errors.handleError($event)"
+        ></div>
+      </div>
+    }
     <ng-content />
     <button
       type="button"
@@ -133,8 +170,11 @@ let nextId = 0;
   `,
 })
 export class ChartFigure {
-  /** Builds the ECharts option from the API strings: lives in a *.chart.ts, the only place with numbers (FE-1). */
+  /** Turns the API strings into the ECharts option; only a *.chart.ts converts them to number (FE-1, D64d). */
   readonly build = input.required<(style: ChartStyle) => EChartsCoreOption>();
+
+  protected readonly chart = inject(ChartLoad);
+  protected readonly errors = inject(ErrorHandler);
   /** aria-label of the role="img" (microcopy, 13.6). */
   readonly summary = input.required<string>();
   readonly legend = input.required<LegendItem[]>();
