@@ -22,6 +22,15 @@ export const tabs = (page: Page) => page.getByRole('navigation', { name: 'Seçõ
 
 /** WCAG 2.1 AA violations of serious or critical impact (handoff U5). */
 export const seriousViolations = async (page: Page) => {
+  // A color transition still running (150 ms on the buttons) would make axe measure a color halfway.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

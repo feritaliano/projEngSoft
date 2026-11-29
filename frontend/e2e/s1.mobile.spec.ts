@@ -129,7 +129,7 @@ test('a new user goes through the S1 on a phone: cards instead of tables, Resumo
   await page.getByLabel('Buscar ativo').fill('PETR4');
   await page.getByRole('button', { name: 'Lançar operação de PETR4', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Lançar operação', level: 1 })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Ativo' })).toHaveValue('PETR4');
+  await expect(page.getByRole('combobox', { name: 'Ativo' })).toHaveValue(/^PETR4 · /);
 
   // Sign out through the menu and in again.
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -172,6 +172,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await noViolation();
 
     await page.getByRole('link', { name: 'Lançar operação' }).click();
+    // The History has an "Ativo" filter too: wait for the form before filling it.
+    await expect(page.getByRole('heading', { name: 'Lançar operação', level: 1 })).toBeVisible();
     await fill(page, {
       asset: 'PETR4',
       broker: 'XP Investimentos',
