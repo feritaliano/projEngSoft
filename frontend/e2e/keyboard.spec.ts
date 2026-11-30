@@ -119,7 +119,7 @@ test('the main flow works with the keyboard only, with visible focus and the foc
   await tabTo(page, page.getByRole('link', { name: 'Ver carteira' }));
   await page.keyboard.press('Enter');
 
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 300,00');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 300,00');
   const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
   await expect(petr4).toContainText(/10\s*R\$\s30,00\s*R\$\s300,00/);
   await expectExplainers(petr4, '% da carteira');

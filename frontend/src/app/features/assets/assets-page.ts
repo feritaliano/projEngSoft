@@ -154,7 +154,7 @@ import {
                       </span>
                     </th>
                     <td
-                      class="max-w-80 truncate px-4 py-3 text-body-md text-primary"
+                      class="max-w-80 truncate px-4 py-3 text-body-md text-primary xl:max-w-none"
                       [title]="name(asset)"
                     >
                       {{ name(asset) }}

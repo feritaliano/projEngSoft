@@ -134,6 +134,12 @@ export const signedPercent = (value: string, places = 2) =>
     .format(decimal(value))
     .replace('+', '+ ')
     .replace('-', '− ')}%`;
+/** "+ R$ 1.286,10" and "− R$ 12,40", as the app shows a gain or a loss. */
+export const signedMoney = (value: string) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' })
+    .format(decimal(value))
+    .replace('+', '+ ')
+    .replace('-', '− ');
 export const date = (iso: string) => iso.split('-').reverse().join('/');
 /**
  * The texts in this order, whatever the whitespace between the elements. A RegExp is matched against the raw text

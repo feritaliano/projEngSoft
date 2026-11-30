@@ -364,3 +364,39 @@ export const USER_EQUITY: DerivedValue = {
     },
   ],
 };
+
+/** "Longo prazo" (D68): its unrealized profit (592,23) plus its realized profit (693,87). */
+export const TOTAL_PROFIT: DerivedValue = {
+  value: '1286.1',
+  formulaCode: 'PORTFOLIO_TOTAL_PROFIT',
+  asOf,
+  inputs: [
+    {
+      name: 'unrealizedProfit',
+      value: '592.23',
+      source: 'DERIVED',
+      referenceDate: close,
+      derived: {
+        value: '592.23',
+        formulaCode: 'PORTFOLIO_UNREALIZED_PROFIT',
+        asOf,
+        inputs: [
+          {
+            name: 'equity',
+            value: '16743.5',
+            source: 'DERIVED',
+            referenceDate: close,
+            derived: EQUITY,
+          },
+        ],
+      },
+    },
+    {
+      name: 'realizedProfit',
+      value: '693.87',
+      source: 'DERIVED',
+      referenceDate: close,
+      derived: PORTFOLIO_PROFIT,
+    },
+  ],
+};

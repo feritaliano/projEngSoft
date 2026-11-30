@@ -17,6 +17,7 @@ import {
   SALE_PROFIT,
   TOTAL_BUY,
   TOTAL_COST,
+  TOTAL_PROFIT,
   TWR,
   UNREALIZED,
   UNREALIZED_PERCENT,
@@ -31,12 +32,12 @@ const rows = (value: DerivedValue, asset: typeof PETR4 | null = PETR4) =>
   explain({ value, asset }).rows.map((r) => ({ ...r, value: plain(r.value) }));
 
 describe('explain (C1, the formulaCode of the microcopy, sections 3 and 13.4)', () => {
-  it('has the texts of every formulaCode of the contract: the 9 of S1 and the 19 of S1+ (D64)', () => {
+  it('has the texts of every formulaCode of the contract: the 9 of S1, the 19 of S1+ (D64) and the Lucro total (D68)', () => {
     const missing = FORMULA_CODE.filter((code) => {
       const texts = FORMULA_TEXTS[code];
       return ![texts.label, texts.of, texts.formula, texts.explanation].every(Boolean);
     });
-    expect(FORMULA_CODE).toHaveLength(28);
+    expect(FORMULA_CODE).toHaveLength(29);
     expect(missing).toEqual([]);
   });
 
@@ -157,6 +158,28 @@ describe('explain (C1, the formulaCode of the microcopy, sections 3 and 13.4)', 
     const empty = explain({ value: { ...EQUITY, value: '0', inputs: [] }, asset: null });
     expect(empty.empty).toBe('Nenhuma posição aberta nesta carteira.');
     expect(plain(empty.account)).toBe('= R$ 0,00');
+  });
+
+  it('PORTFOLIO_TOTAL_PROFIT: the unrealized and the realized profit, each signed and linking to its own calculation (D68)', () => {
+    const e = explain({ value: TOTAL_PROFIT, asset: null });
+
+    expect(e.heading).toBe('Lucro total da carteira');
+    expect(plain(e.value)).toBe('+ R$ 1.286,10');
+    expect(e.tone).toBe('positive');
+    expect(rows(TOTAL_PROFIT, null).map((r) => [r.label, r.origin, r.value, r.tone])).toEqual([
+      [
+        'Ganho ou perda não realizado',
+        'Ver cálculo do ganho ou perda não realizado da carteira',
+        '+ R$ 592,23',
+        'positive',
+      ],
+      ['Lucro realizado', 'Ver cálculo do lucro realizado da carteira', '+ R$ 693,87', 'positive'],
+    ]);
+    expect(e.account).toBe('592,23 + 693,87 = 1.286,10');
+    expect(e.notes).toHaveLength(2);
+    expect(e.footer).toBe(
+      'Calculado em 30/10/2026 a partir das suas operações nesta carteira e dos fechamentos da B3.',
+    );
   });
 
   it('USER_EQUITY: one item per portfolio, named by it, linking to its equity, with the footer (U)', () => {

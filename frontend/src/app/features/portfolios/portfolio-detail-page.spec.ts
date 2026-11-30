@@ -16,7 +16,7 @@ import {
   PortfolioSummary,
   Position,
 } from '../../api/models';
-import { CDI, EQUITY, IBOV, TWR } from '../../../testing/derived-values';
+import { CDI, EQUITY, IBOV, TOTAL_PROFIT, TWR } from '../../../testing/derived-values';
 import { text } from '../../../testing/text';
 import { chartTesting } from '../../../testing/charts';
 import { SKELETON_DELAY_MS } from '../../shared/ui/load-error';
@@ -83,6 +83,7 @@ const SUMMARY: PortfolioSummary = {
   equity: EQUITY,
   unrealizedProfit: derived('592.23', 'PORTFOLIO_UNREALIZED_PROFIT'),
   unrealizedProfitPercent: derived('3.6669', 'PORTFOLIO_UNREALIZED_PROFIT_PERCENT'),
+  totalProfit: TOTAL_PROFIT,
   marketData: MARKET,
 };
 const POSITIONS: Position[] = [
@@ -235,17 +236,62 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     );
     const kpis = [...element.querySelector('dl')!.children].map(text);
     // 12 months null with SHORT_HISTORY: "—" and when it starts to exist (microcopy, 13.5).
+    // D68b: Patrimônio total over Valor investido; Lucro total over Variação and Lucro realizado.
     expect(kpis).toEqual([
-      'Custo total R$ 16.151,27',
-      'Lucro realizado + R$ 693,87',
+      'Patrimônio total R$ 16.743,50 Valor investido R$ 16.151,27',
+      'Lucro total + R$ 1.286,10 Variação + R$ 592,23 Lucro realizado + R$ 693,87',
       'Rentabilidade total + 9,84% Desde 05/01/2026 · CDI no período + 11,52%',
       'Rentabilidade 12 meses — A carteira começou em 05/01/2026; o valor aparece a partir de 05/01/2027.',
       'Ativos em carteira 6 1 posição encerrada',
     ]);
-    expect(element.querySelector('dl > div:nth-child(2) dd')?.className).toContain('text-positive');
+    expect(element.querySelector('dl > div:nth-child(1) dd')?.className).toContain('text-primary');
+    const profit = element.querySelector('dl > div:nth-child(2)')!;
+    expect(
+      [...profit.querySelectorAll('dd.text-numeric-lg, dd.text-body-sm')].map((dd) => dd.className),
+    ).toEqual([
+      expect.stringContaining('text-positive'),
+      expect.stringContaining('text-positive'),
+      expect.stringContaining('text-positive'),
+    ]);
     expect(element.querySelector('dl > div:nth-child(3) dd')?.className).toContain('text-positive');
     // D66a: the indicators of the top have no "Como foi calculado".
     expect(element.querySelector('dl')!.querySelector('app-derived-value-explainer')).toBeNull();
+  });
+
+  it('Lucro total and its parts take the sign of the API: a loss in red with "−", a gain in green (D68b)', async () => {
+    await open();
+    const element = await answer(LONGO, {
+      ...SUMMARY,
+      totalProfit: derived('-120.5', 'PORTFOLIO_TOTAL_PROFIT'),
+      unrealizedProfit: derived('-814.37', 'PORTFOLIO_UNREALIZED_PROFIT'),
+    });
+    const profit = element.querySelector('dl > div:nth-child(2)')!;
+
+    expect(text(profit)).toBe(
+      'Lucro total − R$ 120,50 Variação − R$ 814,37 Lucro realizado + R$ 693,87',
+    );
+    const [total, unrealized, realized] = profit.querySelectorAll(
+      'dd.text-numeric-lg, dd.text-body-sm',
+    );
+    expect(total.className).toContain('text-negative');
+    expect(unrealized.className).toContain('text-negative');
+    expect(realized.className).toContain('text-positive');
+  });
+
+  it('without equity, total profit and unrealized profit from the API, the cards show "—" and keep the cost and the realized profit (D68b)', async () => {
+    await open();
+    const element = await answer(LONGO, {
+      ...SUMMARY,
+      equity: undefined,
+      totalProfit: undefined,
+      unrealizedProfit: undefined,
+    });
+    const kpis = [...element.querySelector('dl')!.children].map(text);
+
+    expect(kpis.slice(0, 2)).toEqual([
+      'Patrimônio total — Valor investido R$ 16.151,27',
+      'Lucro total — Variação — Lucro realizado + R$ 693,87',
+    ]);
   });
 
   it('shows the 12-month return with its window when the history is long enough', async () => {
@@ -347,7 +393,8 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     expect(cell('PETR4', 4).className).toContain('text-positive');
     expect(cell('MXRF11', 6).querySelector('span')?.className).toContain('text-negative');
     expect(cell('PETR4', 6).querySelector('span')?.className).toContain('text-positive');
-    const kpi = element.querySelector('dl > div:nth-child(2) dd')!;
+    // The "Lucro realizado" part of the Lucro total card (D68b).
+    const kpi = element.querySelector('dl > div:nth-child(2) dl > div:last-child dd')!;
     expect(text(kpi)).toBe('− R$ 12,40');
     expect(kpi.className).toContain('text-negative');
   });
@@ -416,7 +463,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     );
   });
 
-  it('a data table open aligns the two chart cards to the top, both keeping the closed height (D66d)', async () => {
+  it('only one data table open aligns the chart cards to the top with the closed height; none or both stretch them (D66d)', async () => {
     await open();
     const element = await answer();
     const equity = block(element, 'Patrimônio');
@@ -429,23 +476,40 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     expect(equity.className).toContain('lg:min-h-(--closed-height)');
     expect(returns.className).toContain('lg:min-h-(--closed-height)');
 
+    const stretched = () => {
+      expect(row.className).not.toContain('lg:items-start');
+      expect(row.style.getPropertyValue('--closed-height')).toBe('');
+    };
+    const onlyOneOpen = () => {
+      expect(row.className).toContain('lg:items-start');
+      expect(row.style.getPropertyValue('--closed-height')).toBe('320px');
+    };
+
     button(equity, 'Ver tabela de dados').click();
     await stable();
-    expect(row.className).toContain('lg:items-start');
-    expect(row.style.getPropertyValue('--closed-height')).toBe('320px');
+    onlyOneOpen();
 
-    // A second table open keeps the height measured with both closed.
+    // Opening the second table stretches both cards to one height again.
     vi.spyOn(equity, 'offsetHeight', 'get').mockReturnValue(900);
     button(returns, 'Ver tabela de dados').click();
     await stable();
+    stretched();
+
+    // Closing one of the two keeps the height measured with both closed, not the stretched 900 px.
     button(equity, 'Ocultar tabela de dados').click();
     await stable();
-    expect(row.style.getPropertyValue('--closed-height')).toBe('320px');
+    onlyOneOpen();
 
     button(returns, 'Ocultar tabela de dados').click();
     await stable();
-    expect(row.className).not.toContain('lg:items-start');
-    expect(row.style.getPropertyValue('--closed-height')).toBe('');
+    stretched();
+
+    // The next first open measures again, with both closed.
+    vi.spyOn(equity, 'offsetHeight', 'get').mockReturnValue(340);
+    button(returns, 'Ver tabela de dados').click();
+    await stable();
+    expect(row.className).toContain('lg:items-start');
+    expect(row.style.getPropertyValue('--closed-height')).toBe('340px');
   });
 
   it('Rentabilidade acumulada: the TWR against CDI, Ibovespa and IPCA, an index without data said in text (B10)', async () => {

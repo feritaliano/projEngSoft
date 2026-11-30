@@ -83,9 +83,11 @@
   --text-*: initial;
   --breakpoint-*: initial;
 
-  /* Layout breakpoints of the handoff (U5): < 768 mobile, 768–1023 fluid, ≥ 1024 desktop. */
+  /* Layout breakpoints of the handoff (U5): < 768 mobile, 768–1023 fluid, ≥ 1024 desktop; ≥ 1280 wide desktop,
+     where the full-width content (D68) has room for more columns. */
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
 
   --font-sans: 'Inter Variable', system-ui, sans-serif;
 

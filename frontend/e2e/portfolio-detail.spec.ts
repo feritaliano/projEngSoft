@@ -3,9 +3,11 @@ import {
   expectExplainers,
   expectNoExplainers,
   kpi,
+  money,
   openLongoPrazo,
   seriousViolations,
   signIn,
+  signedMoney,
   tabs,
 } from './support';
 
@@ -30,13 +32,18 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
     'aria-current',
     'page',
   );
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 16.151,27');
+  // D68b: Patrimônio total over Valor investido; Lucro total over its parts. The market numbers follow the last close
+  // of the seed, so they are checked against the API: the screen only formats them.
+  await expect(kpi(page, 'Patrimônio total')).toHaveText(money(summary.equity.value));
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 16.151,27');
+  await expect(kpi(page, 'Lucro total')).toHaveText(signedMoney(summary.totalProfit.value));
+  await expect(kpi(page, 'Variação')).toHaveText(signedMoney(summary.unrealizedProfit.value));
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 693,87');
   await expect(kpi(page, 'Ativos em carteira')).toHaveText(/^6\s*1 posição encerrada$/);
   // D66a: the indicators of the top have no "Como foi calculado".
   for (const label of [
-    'Custo total',
-    'Lucro realizado',
+    'Patrimônio total',
+    'Lucro total',
     'Rentabilidade total',
     'Rentabilidade 12 meses',
   ])
@@ -100,7 +107,7 @@ test('a portfolio without operations shows the empty Resumo and History', async 
   await expect(
     page.getByRole('heading', { name: 'Esta carteira ainda não tem operações' }),
   ).toBeVisible();
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 0,00');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 0,00');
 
   await tabs(page).getByRole('link', { name: 'Histórico' }).click();
   await expect(

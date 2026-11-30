@@ -112,7 +112,7 @@ interface Detail {
           @case ('loading') {
             <div id="detail-loading" tabindex="-1" aria-busy="true" class="flex flex-col gap-4">
               @if (slow()) {
-                <div class="grid gap-4 md:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
+                <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5" aria-hidden="true">
                   @for (kpi of [1, 2, 3, 4, 5]; track kpi) {
                     <div
                       class="flex flex-col gap-2 rounded-lg border border-default bg-surface p-5"
@@ -155,18 +155,57 @@ interface Detail {
           @default {
             @if (detail(); as d) {
               @let returns = d.portfolio.returns;
-              <dl class="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+              <!-- D68: five columns only from xl; at 1024 px a card had no room for a value such as "+ R$ 1.286,10". -->
+              <dl class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+                <!-- D68b: Patrimônio total and Lucro total with their parts below; the sums come from the API, and a
+                     value it does not send shows "—", as the 12-month return does. -->
                 <div class="flex flex-col gap-1 rounded-lg border border-default bg-surface p-5">
-                  <dt class="text-label-md text-secondary">Custo total</dt>
+                  <dt class="text-label-md text-secondary">Patrimônio total</dt>
                   <dd class="text-numeric-lg tabular-nums text-primary">
-                    {{ money(d.summary.totalCost.value) }}
+                    {{ d.summary.equity ? money(d.summary.equity.value) : '—' }}
+                  </dd>
+                  <dd>
+                    <dl [class]="parts">
+                      <div class="flex flex-col">
+                        <dt class="text-caption text-secondary">Valor investido</dt>
+                        <dd class="text-body-sm tabular-nums text-primary">
+                          {{ money(d.summary.totalCost.value) }}
+                        </dd>
+                      </div>
+                    </dl>
                   </dd>
                 </div>
                 <div class="flex flex-col gap-1 rounded-lg border border-default bg-surface p-5">
-                  <dt class="text-label-md text-secondary">Lucro realizado</dt>
-                  @let profit = signedMoney(d.summary.realizedProfit.value);
-                  <dd class="text-numeric-lg tabular-nums" [class]="tone[profit.tone]">
-                    {{ profit.text }}
+                  <dt class="text-label-md text-secondary">Lucro total</dt>
+                  @if (d.summary.totalProfit; as total) {
+                    @let profit = signedMoney(total.value);
+                    <dd class="text-numeric-lg tabular-nums" [class]="tone[profit.tone]">
+                      {{ profit.text }}
+                    </dd>
+                  } @else {
+                    <dd class="text-numeric-lg tabular-nums text-primary">—</dd>
+                  }
+                  <dd>
+                    <dl [class]="parts">
+                      <div class="flex flex-col">
+                        <dt class="text-caption text-secondary">Variação</dt>
+                        @if (d.summary.unrealizedProfit; as gain) {
+                          @let unrealized = signedMoney(gain.value);
+                          <dd class="text-body-sm tabular-nums" [class]="tone[unrealized.tone]">
+                            {{ unrealized.text }}
+                          </dd>
+                        } @else {
+                          <dd class="text-body-sm tabular-nums text-primary">—</dd>
+                        }
+                      </div>
+                      <div class="flex flex-col">
+                        <dt class="text-caption text-secondary">Lucro realizado</dt>
+                        @let realized = signedMoney(d.summary.realizedProfit.value);
+                        <dd class="text-body-sm tabular-nums" [class]="tone[realized.tone]">
+                          {{ realized.text }}
+                        </dd>
+                      </div>
+                    </dl>
                   </dd>
                 </div>
                 @if (returns?.total; as total) {
@@ -226,13 +265,14 @@ interface Detail {
                   </p>
                 </section>
               } @else {
-                <!-- D66d: closed, the grid stretches the two cards to one height. While a data table is open they
-                     align to the top and keep that height as their minimum, so only the card with the table grows. -->
+                <!-- D66d: with both tables closed or both open, the grid stretches the two cards to one height. With
+                     exactly one open they align to the top and keep the closed height as their minimum, so only the
+                     card with the table grows. -->
                 <div
                   #charts
                   class="grid gap-4 lg:grid-cols-2"
-                  [class.lg:items-start]="closedHeight() !== null"
-                  [style.--closed-height.px]="closedHeight()"
+                  [class.lg:items-start]="openTables() === 1"
+                  [style.--closed-height.px]="openTables() === 1 ? closedHeight : null"
                 >
                   <app-market-block
                     class="lg:min-h-(--closed-height)"
@@ -744,9 +784,9 @@ export class PortfolioDetailPage {
   protected readonly slow = signal(false);
   protected readonly showClosed = signal(false);
   protected readonly byClass = signal(true);
-  /** Height of the closed Patrimônio and Rentabilidade cards while a data table is open (D66d); null when none is. */
-  protected readonly closedHeight = signal<number | null>(null);
-  private openTables = 0;
+  /** Open data tables of the Patrimônio and Rentabilidade cards, and their height measured with both closed (D66d). */
+  protected readonly openTables = signal(0);
+  protected closedHeight = 0;
 
   /** The market blocks (S1+), each with its own call, loading and error; loaded after the screen's calls, only with operations. */
   protected readonly evolution = remote(() => this.service.evolution(this.id));
@@ -800,6 +840,8 @@ export class PortfolioDetailPage {
     { byClass: false, label: 'Por setor' },
   ];
   protected readonly tone = TONE_CLASS;
+  /** The parts under Patrimônio total and Lucro total (D68b): stacked on mobile, side by side when they fit. */
+  protected readonly parts = 'flex flex-col gap-1 md:flex-row md:flex-wrap md:gap-x-4';
   protected readonly money = formatMoney;
   protected readonly percent = formatPercent;
   protected readonly date = formatDate;
@@ -834,11 +876,12 @@ export class PortfolioDetailPage {
     this.load();
   }
 
-  /** Measured before the table renders, while the stretched row still has the height of the closed cards. */
+  /** Measured on the first open, before the table renders, while the stretched row still has the closed height. */
   protected tableToggled(open: boolean, charts: HTMLElement): void {
-    const first = charts.firstElementChild as HTMLElement;
-    if (open && this.openTables++ === 0) this.closedHeight.set(first.offsetHeight);
-    if (!open && --this.openTables === 0) this.closedHeight.set(null);
+    if (open && this.openTables() === 0) {
+      this.closedHeight = (charts.firstElementChild as HTMLElement).offsetHeight;
+    }
+    this.openTables.update((count) => count + (open ? 1 : -1));
   }
 
   protected retry(): void {

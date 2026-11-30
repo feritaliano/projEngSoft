@@ -87,7 +87,7 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   // The Detail shows the values the preview showed: 150 at PM 32,05, cost 150 × 32,05 = 4.807,50.
   await page.getByRole('link', { name: 'Ver carteira' }).click();
   await expect(page.getByText('3 operações · 1 ativo')).toBeVisible();
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 4.807,50');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 4.807,50');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 392,50');
   const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
   await expect(petr4).toContainText(/150\s*R\$\s32,05\s*R\$\s4\.807,50\s*\+ R\$\s392,50/);
@@ -113,7 +113,7 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await expect(page).toHaveURL(/\/historico$/);
   await expect(page.getByRole('row').filter({ hasText: '05/10/2026' })).toContainText(/R\$\s36,00/);
   await openTab(page, 'Resumo');
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 4.957,50');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 4.957,50');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 342,50');
 
   // Delete that buy after the confirmation (C3): 50 left at PM 30,05; profit 2.000,00 − 5,00 − 1.502,50 = 492,50.
@@ -124,7 +124,7 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await deleteDialog.getByRole('button', { name: 'Excluir compra' }).click();
   await expect(page.getByText('2 operações · última em 10/10/2026')).toBeVisible();
   await openTab(page, 'Resumo');
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 1.502,50');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 1.502,50');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 492,50');
 
   // Total sale: 50 × 42,00 − 5,00 − 50 × 30,05 = 592,50, and PETR4 becomes a closed position.
@@ -144,7 +144,7 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
 
   const closedState = async () => {
     await expect(page.getByText('3 operações · nenhuma posição aberta')).toBeVisible();
-    await expect(kpi(page, 'Custo total')).toHaveText('R$ 0,00');
+    await expect(kpi(page, 'Valor investido')).toHaveText('R$ 0,00');
     await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 1.085,00');
     await expect(
       page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' }),
@@ -174,7 +174,7 @@ test('the demo user sees "Longo prazo" with its totals and how the open total wa
 }) => {
   await openLongoPrazo(page);
 
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 16.151,27');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 16.151,27');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 693,87');
   await expect(kpi(page, 'Ativos em carteira')).toHaveText(/^6\s*1 posição encerrada$/);
   // Header + 5 class groups + 6 assets + Total.

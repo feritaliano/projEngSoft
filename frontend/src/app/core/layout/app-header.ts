@@ -31,7 +31,8 @@ const NAV_ITEMS = [
   },
   template: `
     <header class="relative z-20 border-b border-default bg-surface">
-      <div class="flex h-14 items-center gap-8 px-4 md:h-16 md:px-8">
+      <!-- Same width and margins as the shell's main (D68), so the logo lines up with the content. -->
+      <div class="mx-auto flex h-14 max-w-496 items-center gap-8 px-4 md:h-16 md:px-8">
         <a
           routerLink="/carteiras"
           class="flex min-h-11 items-center gap-2 rounded-md md:min-h-0"

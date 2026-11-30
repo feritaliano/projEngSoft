@@ -168,7 +168,8 @@ interface Saved {
             />
           }
           @default {
-            <div class="flex flex-col gap-6 md:flex-row md:items-start">
+            <!-- D68: the form and its summary keep the reading width of the old 1120 px column. -->
+            <div class="flex max-w-280 flex-col gap-6 md:flex-row md:items-start">
               <form
                 [formGroup]="form"
                 novalidate
