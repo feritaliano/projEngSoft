@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { expectExplainers, kpi, openLongoPrazo, seriousViolations, signIn, tabs } from './support';
+import {
+  expectExplainers,
+  expectNoExplainers,
+  kpi,
+  openLongoPrazo,
+  seriousViolations,
+  signIn,
+  tabs,
+} from './support';
 
 // Against the real API and the seed (job e2e). "Longo prazo" of the demo user = handoff, "Massa das telas 3 e 4":
 // 11 operations, 6 open positions and WEGE3 closed.
@@ -25,6 +33,14 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   await expect(kpi(page, 'Custo total')).toHaveText('R$ 16.151,27');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 693,87');
   await expect(kpi(page, 'Ativos em carteira')).toHaveText(/^6\s*1 posição encerrada$/);
+  // D66a: the indicators of the top have no "Como foi calculado".
+  for (const label of [
+    'Custo total',
+    'Lucro realizado',
+    'Rentabilidade total',
+    'Rentabilidade 12 meses',
+  ])
+    await expect(kpi(page, label).locator('..').getByRole('button')).toHaveCount(0);
 
   const open = page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' });
   // Header + 5 class groups + 6 assets + Total: no asset more, none less.
@@ -36,9 +52,19 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   await expect(row('MXRF11')).toContainText(/150\s*R\$\s10,12\s*R\$\s1\.518,00\s*− R\$\s12,40/);
   await expect(row('Tesouro IPCA+ 2035')).toContainText(/0,52\s*R\$\s3\.846,15\s*R\$\s2\.000,00/);
   await expect(row('BTC')).toContainText(/0,0125\s*R\$\s328\.000,00\s*R\$\s4\.100,00/);
-  // The ⓘ of the PM and of the cost of each row (B13); they are icons, found by name.
-  for (const asset of ['PETR4', 'ITSA4', 'BOVA11', 'MXRF11', 'Tesouro IPCA+ 2035', 'BTC'])
-    await expectExplainers(row(asset), 'Preço médio (PM)', 'Custo total');
+  // The ⓘ of the % da carteira of each row (B13), icons found by name; PM, cost, realized profit and market value
+  // have none (D66b).
+  for (const asset of ['PETR4', 'ITSA4', 'BOVA11', 'MXRF11', 'Tesouro IPCA+ 2035', 'BTC']) {
+    await expectExplainers(row(asset), '% da carteira');
+    await expectNoExplainers(
+      row(asset),
+      'Preço médio (PM)',
+      'Custo total',
+      'Lucro realizado',
+      'Valor de mercado',
+      'Valor de mercado (pelo custo)',
+    );
+  }
   // Regex, not 'Total': a string hasText ignores case and would also match "Custo total" in the header. The raw
   // text of the row starts with the template's whitespace, hence \s*.
   await expect(row(/^\s*Total/)).toContainText('R$ 16.151,27');

@@ -1,5 +1,13 @@
 import { Locator, Page, expect, test } from '@playwright/test';
-import { DEMO, expectExplainers, kpi, positionRow, summary, tabs } from './support';
+import {
+  DEMO,
+  expectExplainers,
+  expectNoExplainers,
+  kpi,
+  positionRow,
+  summary,
+  tabs,
+} from './support';
 
 // R1, handoff U5: the main flow of the S1 with the keyboard only (Tab, Shift+Tab, Enter, Space, arrows and Escape; no
 // click and no fill). Against the real API and the seed; the operation goes to a portfolio of its own and is deleted
@@ -114,11 +122,13 @@ test('the main flow works with the keyboard only, with visible focus and the foc
   await expect(kpi(page, 'Custo total')).toHaveText('R$ 300,00');
   const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
   await expect(petr4).toContainText(/10\s*R\$\s30,00\s*R\$\s300,00/);
-  await expectExplainers(petr4, 'Preço médio (PM)');
+  await expectExplainers(petr4, '% da carteira');
+  await expectNoExplainers(petr4, 'Preço médio (PM)'); // D66b
 
-  // "Como foi calculado": Enter opens, the focus goes to the title, Tab goes to "Fechar" in the panel (a modal
-  // <dialog>: the page behind is inert), Esc closes and the focus goes back to the trigger.
-  const info = page.getByRole('button', { name: 'Como foi calculado: Custo total da carteira' });
+  // "Como foi calculado" (the ⓘ of the % da carteira; the indicators have none since D66a): Enter opens, the focus
+  // goes to the title, Tab goes to "Fechar" in the panel (a modal <dialog>: the page behind is inert), Esc closes and
+  // the focus goes back to the trigger.
+  const info = petr4.getByRole('button', { name: 'Como foi calculado: % da carteira' });
   await tabTo(page, info);
   await page.keyboard.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Como foi calculado' });

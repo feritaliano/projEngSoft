@@ -8,6 +8,7 @@ import {
   computed,
   inject,
   input,
+  model,
   signal,
 } from '@angular/core';
 import type { EChartsCoreOption } from 'echarts/core';
@@ -200,7 +201,8 @@ export class ChartFigure {
   /** Without a data table, where the page has the same numbers, said when the chart does not draw (section 12). */
   readonly alternative = input('');
 
-  protected readonly open = signal(false);
+  /** "Ver tabela de dados" open; a page that lays cards side by side listens to openChange (D66d). */
+  readonly open = model(false);
   protected readonly tableId = `chart-table-${nextId++}`;
   /** Bumped when the width class changes. */
   private readonly changes = signal(0);

@@ -77,7 +77,15 @@ export const expectExplainers = async (scope: Locator, ...labels: string[]) => {
     ).toBeVisible();
 };
 
-export const positionRow = (page: Page, table: string, asset: string) =>
+/** The values that have no "Como foi calculado" (D66): no trigger of these labels in the block. */
+export const expectNoExplainers = async (scope: Locator, ...labels: string[]) => {
+  for (const label of labels)
+    await expect(
+      scope.getByRole('button', { name: `Como foi calculado: ${label}`, exact: true }),
+    ).toHaveCount(0);
+};
+
+export const positionRow = (page: Page, table: string, asset: string | RegExp) =>
   page.getByRole('table', { name: table }).getByRole('row').filter({ hasText: asset });
 
 export const summary = (page: Page) => page.getByRole('region', { name: 'Resumo da operação' });

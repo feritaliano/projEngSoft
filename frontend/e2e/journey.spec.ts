@@ -1,6 +1,7 @@
 import { Page, expect, test } from '@playwright/test';
 import {
   expectExplainers,
+  expectNoExplainers,
   fill,
   kpi,
   launch,
@@ -90,7 +91,8 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 392,50');
   const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
   await expect(petr4).toContainText(/150\s*R\$\s32,05\s*R\$\s4\.807,50\s*\+ R\$\s392,50/);
-  await expectExplainers(petr4, 'Preço médio (PM)', 'Custo total');
+  await expectExplainers(petr4, 'Variação sobre o PM', '% da carteira');
+  await expectNoExplainers(petr4, 'Preço médio (PM)', 'Custo total'); // D66b
 
   // Edit the second buy to 36,00 (RN09): PM (3.005,00 + 3.605,00) / 200 = 33,05;
   // profit 2.000,00 − 5,00 − 1.652,50 = 342,50; cost 150 × 33,05 = 4.957,50.
@@ -185,14 +187,13 @@ test('the demo user sees "Longo prazo" with its totals and how the open total wa
   ).toHaveCount(2);
   await expect(positionRow(page, 'Posições encerradas', 'WEGE3')).toContainText(/\+ R\$\s412,80/);
 
-  // "Como foi calculado" of the total cost (C1): the sum of the open positions only, WEGE3 out.
-  const info = page.getByRole('button', { name: 'Como foi calculado: Custo total da carteira' });
+  // "Como foi calculado" of the equity in the Total row (C1): the sum of the open positions only, WEGE3 out. The total
+  // cost indicator has no "Como foi calculado" since D66a.
+  const total = positionRow(page, 'Posições abertas, agrupadas por classe', /^\s*Total/);
+  const info = total.getByRole('button', { name: 'Como foi calculado: Patrimônio' });
   await info.click();
   const panel = page.getByRole('dialog', { name: 'Como foi calculado' });
-  await expect(panel).toContainText(
-    'Custo total da carteira = soma do custo total de cada posição aberta',
-  );
-  await expect(panel).toContainText('R$ 16.151,27');
+  await expect(panel).toContainText('Patrimônio = soma do valor de mercado das posições abertas');
   await expect(panel).toContainText('PETR4');
   await expect(panel).not.toContainText('WEGE3');
   await panel.getByRole('button', { name: 'Fechar' }).click();

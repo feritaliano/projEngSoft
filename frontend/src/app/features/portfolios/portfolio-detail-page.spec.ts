@@ -236,23 +236,16 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     const kpis = [...element.querySelector('dl')!.children].map(text);
     // 12 months null with SHORT_HISTORY: "—" and when it starts to exist (microcopy, 13.5).
     expect(kpis).toEqual([
-      'Custo total R$ 16.151,27 Como foi calculado',
-      'Lucro realizado + R$ 693,87 Como foi calculado',
-      'Rentabilidade total + 9,84% Desde 05/01/2026 · CDI no período + 11,52% Como foi calculado',
+      'Custo total R$ 16.151,27',
+      'Lucro realizado + R$ 693,87',
+      'Rentabilidade total + 9,84% Desde 05/01/2026 · CDI no período + 11,52%',
       'Rentabilidade 12 meses — A carteira começou em 05/01/2026; o valor aparece a partir de 05/01/2027.',
       'Ativos em carteira 6 1 posição encerrada',
     ]);
     expect(element.querySelector('dl > div:nth-child(2) dd')?.className).toContain('text-positive');
     expect(element.querySelector('dl > div:nth-child(3) dd')?.className).toContain('text-positive');
-    // B13: each indicator explains itself; each link is named by the label of its number.
-    const links = [...element.querySelector('dl')!.querySelectorAll('button')].map((b) =>
-      b.getAttribute('aria-label'),
-    );
-    expect(links).toEqual([
-      'Como foi calculado: Custo total da carteira',
-      'Como foi calculado: Lucro realizado da carteira',
-      'Como foi calculado: Rentabilidade (TWR)',
-    ]);
+    // D66a: the indicators of the top have no "Como foi calculado".
+    expect(element.querySelector('dl')!.querySelector('app-derived-value-explainer')).toBeNull();
   });
 
   it('shows the 12-month return with its window when the history is long enough', async () => {
@@ -265,7 +258,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
 
     const kpi = element.querySelector('dl > div:nth-child(4)')!;
     expect(text(kpi)).toBe(
-      'Rentabilidade 12 meses − 1,70% 29/10/2025 a 29/10/2026 · CDI no período + 11,52% Como foi calculado',
+      'Rentabilidade 12 meses − 1,70% 29/10/2025 a 29/10/2026 · CDI no período + 11,52%',
     );
     expect(kpi.querySelector('dd')?.className).toContain('text-negative');
   });
@@ -285,6 +278,10 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'Variação s/ PM',
       '% da carteira',
     ]);
+    // D66c: the titles are centered; the cells keep their alignment.
+    for (const th of table.querySelectorAll('thead th'))
+      expect(th.className).toContain('text-center');
+    expect(table.querySelector('tbody td')?.className).toContain('text-right');
     // The weight of the class comes from the allocation (B9): the front does not sum.
     expect([...table.querySelectorAll('th[scope="rowgroup"]')].map(text)).toEqual([
       'Ações · 39,7% da carteira',
@@ -294,25 +291,25 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'FIIs · 8,9% da carteira',
     ]);
     const rows = [...table.querySelectorAll('tbody tr:not(:first-child)')].map(text);
-    // Fixed income and crypto go by their cost: market value "pelo custo" with its ⓘ, "sem cotação" without ⓘ (D55,
-    // microcopy 13.5).
+    // Fixed income and crypto go by their cost: market value "pelo custo", "sem cotação" without ⓘ (D55, microcopy
+    // 13.5). Preço médio, Custo total, Lucro realizado and Valor de mercado have no ⓘ (D66b).
     expect(rows).toEqual([
-      'IT ITSA4 Ação 300 R$ 9,87 ⓘ R$ 2.961,00 ⓘ R$ 0,00 ⓘ R$ 3.135,00 ⓘ + 5,9% ⓘ 18,7% ⓘ',
-      'PE PETR4 Ação 100 R$ 32,03 ⓘ R$ 3.203,27 ⓘ + R$ 293,47 ⓘ R$ 3.520,00 ⓘ + 9,9% ⓘ 21,0% ⓘ',
-      'BT BTC Cripto 0,0125 R$ 328.000,00 ⓘ R$ 4.100,00 ⓘ R$ 0,00 ⓘ R$ 4.100,00 ⓘ pelo custo sem cotação 24,5% ⓘ',
-      'BO BOVA11 ETF 20 R$ 118,45 ⓘ R$ 2.369,00 ⓘ R$ 0,00 ⓘ R$ 2.496,00 ⓘ + 5,4% ⓘ 14,9% ⓘ',
-      'TE Tesouro IPCA+ 2035 Renda fixa 0,52 R$ 3.846,15 ⓘ R$ 2.000,00 ⓘ R$ 0,00 ⓘ R$ 2.000,00 ⓘ pelo custo sem cotação 11,9% ⓘ',
-      'MX MXRF11 FII 150 R$ 10,12 ⓘ R$ 1.518,00 ⓘ − R$ 12,40 ⓘ R$ 1.492,50 ⓘ − 1,7% ⓘ 8,9% ⓘ',
+      'IT ITSA4 Ação 300 R$ 9,87 R$ 2.961,00 R$ 0,00 R$ 3.135,00 + 5,9% ⓘ 18,7% ⓘ',
+      'PE PETR4 Ação 100 R$ 32,03 R$ 3.203,27 + R$ 293,47 R$ 3.520,00 + 9,9% ⓘ 21,0% ⓘ',
+      'BT BTC Cripto 0,0125 R$ 328.000,00 R$ 4.100,00 R$ 0,00 R$ 4.100,00 pelo custo sem cotação 24,5% ⓘ',
+      'BO BOVA11 ETF 20 R$ 118,45 R$ 2.369,00 R$ 0,00 R$ 2.496,00 + 5,4% ⓘ 14,9% ⓘ',
+      'TE Tesouro IPCA+ 2035 Renda fixa 0,52 R$ 3.846,15 R$ 2.000,00 R$ 0,00 R$ 2.000,00 pelo custo sem cotação 11,9% ⓘ',
+      'MX MXRF11 FII 150 R$ 10,12 R$ 1.518,00 − R$ 12,40 R$ 1.492,50 − 1,7% ⓘ 8,9% ⓘ',
     ]);
-    // B13: the ⓘ of each value is named by its label (microcopy, section 1); "sem cotação" has none (13.5).
-    const btc = table.querySelectorAll('tbody tr')[4];
-    expect([...btc.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Como foi calculado: Preço médio (PM)',
-      'Como foi calculado: Custo total',
-      'Como foi calculado: Lucro realizado',
-      'Como foi calculado: Valor de mercado (pelo custo)',
+    // B13: the ⓘ of each value is named by its label (microcopy, section 1).
+    const names = (row: Element) =>
+      [...row.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    const [, petr4, btc] = table.querySelectorAll('tbody tr:not(:first-child)');
+    expect(names(petr4)).toEqual([
+      'Como foi calculado: Variação sobre o PM',
       'Como foi calculado: % da carteira',
     ]);
+    expect(names(btc)).toEqual(['Como foi calculado: % da carteira']);
     expect(text(table.querySelector('tfoot'))).toBe('Total R$ 16.151,27 R$ 16.743,50 ⓘ 100%');
     expect(element.querySelector('app-asset-avatar')?.getAttribute('aria-hidden')).toBe('true');
   });
@@ -362,11 +359,11 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
 
     expect(text(stocks.querySelector('p'))).toBe('Ações · 2 ativos');
     expect(text(stocks.querySelector('li:nth-child(2)'))).toBe(
-      'PE PETR4 Ação Quantidade 100 Preço médio R$ 32,03 ⓘ Custo total R$ 3.203,27 ⓘ ' +
-        'Lucro realizado + R$ 293,47 ⓘ Valor de mercado R$ 3.520,00 ⓘ Variação s/ PM + 9,9% ⓘ',
+      'PE PETR4 Ação Quantidade 100 Preço médio R$ 32,03 Custo total R$ 3.203,27 ' +
+        'Lucro realizado + R$ 293,47 Valor de mercado R$ 3.520,00 Variação s/ PM + 9,9% ⓘ',
     );
     expect(text(element.querySelector('section[aria-label="Cripto"] li'))).toContain(
-      'Valor de mercado (pelo custo) R$ 4.100,00 ⓘ Variação s/ PM sem cotação',
+      'Valor de mercado (pelo custo) R$ 4.100,00 Variação s/ PM sem cotação',
     );
   });
 
@@ -386,7 +383,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(text(toggle)).toBe('Recolher');
     expect(region.hidden).toBe(false);
-    expect(text(region.querySelector('tbody tr'))).toBe('WE WEGE3 Ação 0 — — + R$ 412,80 ⓘ — — —');
+    expect(text(region.querySelector('tbody tr'))).toBe('WE WEGE3 Ação 0 — — + R$ 412,80 — — —');
   });
 
   it('Patrimônio: the equity with its gain or loss not realized and the chart with its accessible table (B8, B11)', async () => {
@@ -417,6 +414,38 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'Patrimônio e valor aplicado no fechamento de cada mês Mês Patrimônio Valor aplicado ' +
         'set/2026 R$ 15.800,00 R$ 15.100,00 out/2026 R$ 16.743,50 R$ 16.151,27',
     );
+  });
+
+  it('a data table open aligns the two chart cards to the top, both keeping the closed height (D66d)', async () => {
+    await open();
+    const element = await answer();
+    const equity = block(element, 'Patrimônio');
+    const returns = block(element, 'Rentabilidade acumulada');
+    const row = equity.parentElement!;
+    // jsdom has no layout: the stretched row of the closed cards measures 320 px.
+    vi.spyOn(equity, 'offsetHeight', 'get').mockReturnValue(320);
+
+    expect(row.className).not.toContain('lg:items-start');
+    expect(equity.className).toContain('lg:min-h-(--closed-height)');
+    expect(returns.className).toContain('lg:min-h-(--closed-height)');
+
+    button(equity, 'Ver tabela de dados').click();
+    await stable();
+    expect(row.className).toContain('lg:items-start');
+    expect(row.style.getPropertyValue('--closed-height')).toBe('320px');
+
+    // A second table open keeps the height measured with both closed.
+    vi.spyOn(equity, 'offsetHeight', 'get').mockReturnValue(900);
+    button(returns, 'Ver tabela de dados').click();
+    await stable();
+    button(equity, 'Ocultar tabela de dados').click();
+    await stable();
+    expect(row.style.getPropertyValue('--closed-height')).toBe('320px');
+
+    button(returns, 'Ocultar tabela de dados').click();
+    await stable();
+    expect(row.className).not.toContain('lg:items-start');
+    expect(row.style.getPropertyValue('--closed-height')).toBe('');
   });
 
   it('Rentabilidade acumulada: the TWR against CDI, Ibovespa and IPCA, an index without data said in text (B10)', async () => {
