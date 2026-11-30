@@ -96,7 +96,16 @@ FROM (VALUES
   ('00000000-0000-0000-0000-000000000334', '00000000-0000-0000-0000-000000000333', 'Comércio e Distribuição'),
   ('00000000-0000-0000-0000-000000000335', '00000000-0000-0000-0000-000000000334', 'Medicamentos e Outros Produtos'),
   ('00000000-0000-0000-0000-000000000336', '00000000-0000-0000-0000-000000000315', 'Alimentos Processados'),
-  ('00000000-0000-0000-0000-000000000337', '00000000-0000-0000-0000-000000000336', 'Carnes e Derivados')
+  ('00000000-0000-0000-0000-000000000337', '00000000-0000-0000-0000-000000000336', 'Carnes e Derivados'),
+  -- Segmento dos FIIs (D67): primeiro nível "Fundos Imobiliários" com um filho por segmento; o emissor do FII aponta
+  -- para o segmento. Só os segmentos que os FIIs de 1.3 recebem, como os setores da B3 acima (os da regra que nenhum
+  -- emissor do seed usa não entram). Classificação em 1.3.
+  ('00000000-0000-0000-0000-000000000338', NULL, 'Fundos Imobiliários'),
+  ('00000000-0000-0000-0000-000000000339', '00000000-0000-0000-0000-000000000338', 'Híbrido'),
+  ('00000000-0000-0000-0000-000000000340', '00000000-0000-0000-0000-000000000338', 'Logística'),
+  ('00000000-0000-0000-0000-000000000341', '00000000-0000-0000-0000-000000000338', 'Papel'),
+  ('00000000-0000-0000-0000-000000000342', '00000000-0000-0000-0000-000000000338', 'Shoppings'),
+  ('00000000-0000-0000-0000-000000000343', '00000000-0000-0000-0000-000000000338', 'Varejo')
 ) AS v (id, parent_id, name)
 WHERE NOT EXISTS (SELECT 1 FROM sectors s WHERE s.parent_id IS NOT DISTINCT FROM v.parent_id::uuid AND s.name = v.name)
 ON CONFLICT (parent_id, name) DO NOTHING;
@@ -108,8 +117,30 @@ ON CONFLICT (parent_id, name) DO NOTHING;
 -- FIIs: CNPJ do informe mensal de FII da CVM, arquivo geral, referência 09/2026 (fontes-poc.md, arquivo extra).
 -- ETFs: CNPJ do registro de fundos da CVM (data/raw/cvm-fundos/registro_fundo_classe/registro_fundo.csv).
 -- Estrangeiros (BDR) sem CNPJ nem código CVM (não estão no cad_cia_aberta, que é de companhias nacionais); os de BDR
--- patrocinado (AURA, JBSS) têm segmento na planilha da B3. Fundos, estrangeiros de BDR não patrocinado e o Tesouro
+-- patrocinado (AURA, JBSS) têm segmento na planilha da B3. ETFs, estrangeiros de BDR não patrocinado e o Tesouro
 -- ficam sem setor (emissor sem setor, caso de LEFT JOIN).
+-- Segmento dos FIIs (D67), filho de "Fundos Imobiliários" em 1.2, pelo informe mensal de FII da CVM mais recente do
+-- fundo (maior Data_Referencia, depois maior Versao), ligado pelo CNPJ; aqui, o de 09/2026 de todos os nove.
+--   Arquivos: https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_{2024,2025,2026}.zip, baixados em
+--   31/10/2026 (data/raw/cvm-fii/); SHA-256 6a21788059b1dd8425d4d4b25d26a80409206004516a7a948d7277c6150dac7d,
+--   d43b27fb6e027abe0036ddca4872f85da57517025aa07f2c82870b35429ef296, 242a3dbb57f1da78be2e2eb29b7447d6515317735f1fa4403acbb52a85cef7f0.
+--   Gerado por: node database/scripts/fii-segments.mjs <CNPJs> data/raw/cvm-fii/inf_mensal_fii_{2024,2025,2026}
+--   (o arquivo extra da PF, de 12/11/2026, dá o mesmo resultado).
+-- (a) Composição primeiro, no inf_mensal_fii_ativo_passivo: ativo total = Total_Necessidades_Liquidez +
+--     Total_Investido + Valores_Receber; mais da metade em Papel (CRI + CRI_CRA + Letras_Hipotecarias + LCI +
+--     LCI_LCA + LIG; no layout da CVM 175, CRA e LCA vêm somados ao CRI e à LCI) → Papel; mais da metade em FOF (FII,
+--     cotas de outros FIIs) → FOF. (b) Senão, o Segmento_Atuacao específico do informe geral (Logística, Shoppings,
+--     Varejo, Lajes Corporativas ou Escritórios, Residencial, Hospital, Hotel, Educacional). (c) Senão ("Multicategoria",
+--     "Outros", "Híbrido", "Títulos e Val. Mob." ou vazio) → Híbrido. (d) Correção manual (tabela MANUAL do script):
+--     FIIs de tijolo que declaram "Multicategoria" ou "Outros" e cujo tipo de uso do imóvel a CVM não permite separar
+--     (o informe trimestral não o traz). FII sem informe mensal fica sem setor.
+--   MXRF11 (Maxi Renda): Papel 70,9% → Papel, regra (a) (declara "Logística" desde 08/2025; até 07/2025, "Híbrido").
+--   KNCR11: Papel 87,0% → Papel, regra (a).
+--   XPML11 (FOF 25,3%) e VISC11: "Shoppings" declarado, regra (b).
+--   HGLG11 (Pátria Log) e BTLG11 (BTG Pactual Logística): "Multicategoria", imóveis de 98,0% e 88,4% do ativo →
+--     Logística, regra (d): fundos de galpões logísticos.
+--   HGRU11 (Pátria Renda Urbana): "Outros", imóveis de 90,6% do ativo → Varejo, regra (d): fundo de imóveis de varejo.
+--   KNRI11 (92,3% fora de Papel e FOF) e FTCE11 (87,4%): "Multicategoria" → Híbrido, regra (c).
 -- Chave natural: cnpj (UNIQUE) e o nome (NOT EXISTS), porque o K5 cria emissores pelo nome do Cadastro, sem CNPJ.
 -- Emissor que a carga do K5 já criou mantém o id e recebe CNPJ, código CVM e setor do seed; os ativos de 1.6 e 1.7
 -- acham o emissor pela chave natural, por meio da visão temporária seed_issuer (BD-2).
@@ -137,14 +168,14 @@ FROM (VALUES
   ('00000000-0000-0000-0000-000000000419', '00000000-0000-0000-0000-000000000332', 'GERDAU S.A.', 'COMPANY', '33611500000119', '3980'),
   ('00000000-0000-0000-0000-000000000420', '00000000-0000-0000-0000-000000000303', 'COSAN S.A.', 'COMPANY', '50746577000115', '19836'),
   ('00000000-0000-0000-0000-000000000421', '00000000-0000-0000-0000-000000000335', 'RAIA DROGASIL S.A.', 'COMPANY', '61585865000151', '5258'),
-  ('00000000-0000-0000-0000-000000000422', NULL, 'MAXI RENDA FDO INV IMOB RESP LIM', 'FUND', '97521225000125', NULL),
-  ('00000000-0000-0000-0000-000000000423', NULL, 'PATRIA LOG - FDO INV IMOB - RESPONSABILIDADE LTDA.', 'FUND', '11728688000147', NULL),
-  ('00000000-0000-0000-0000-000000000424', NULL, 'XP MALLS FDO INV IMOB FII RESP LIM', 'FUND', '28757546000100', NULL),
-  ('00000000-0000-0000-0000-000000000425', NULL, 'KINEA RENDA IMOBILIÁRIA FDO INV IMOB RESP LIM', 'FUND', '12005956000165', NULL),
-  ('00000000-0000-0000-0000-000000000426', NULL, 'VINCI SHOPPING CENTERS FII RESP LIM', 'FUND', '17554274000125', NULL),
-  ('00000000-0000-0000-0000-000000000427', NULL, 'BTG PACTUAL LOGISTICA FDO INV IMOB RESP LIM', 'FUND', '11839593000109', NULL),
-  ('00000000-0000-0000-0000-000000000428', NULL, 'PATRIA RENDA URBANA - FII - RESPONSABILIDADE LTDA.', 'FUND', '29641226000153', NULL),
-  ('00000000-0000-0000-0000-000000000429', NULL, 'KINEA RENDIMENTOS IMOBILIÁRIOS FII RESP LIM', 'FUND', '16706958000132', NULL),
+  ('00000000-0000-0000-0000-000000000422', '00000000-0000-0000-0000-000000000341', 'MAXI RENDA FDO INV IMOB RESP LIM', 'FUND', '97521225000125', NULL),
+  ('00000000-0000-0000-0000-000000000423', '00000000-0000-0000-0000-000000000340', 'PATRIA LOG - FDO INV IMOB - RESPONSABILIDADE LTDA.', 'FUND', '11728688000147', NULL),
+  ('00000000-0000-0000-0000-000000000424', '00000000-0000-0000-0000-000000000342', 'XP MALLS FDO INV IMOB FII RESP LIM', 'FUND', '28757546000100', NULL),
+  ('00000000-0000-0000-0000-000000000425', '00000000-0000-0000-0000-000000000339', 'KINEA RENDA IMOBILIÁRIA FDO INV IMOB RESP LIM', 'FUND', '12005956000165', NULL),
+  ('00000000-0000-0000-0000-000000000426', '00000000-0000-0000-0000-000000000342', 'VINCI SHOPPING CENTERS FII RESP LIM', 'FUND', '17554274000125', NULL),
+  ('00000000-0000-0000-0000-000000000427', '00000000-0000-0000-0000-000000000340', 'BTG PACTUAL LOGISTICA FDO INV IMOB RESP LIM', 'FUND', '11839593000109', NULL),
+  ('00000000-0000-0000-0000-000000000428', '00000000-0000-0000-0000-000000000343', 'PATRIA RENDA URBANA - FII - RESPONSABILIDADE LTDA.', 'FUND', '29641226000153', NULL),
+  ('00000000-0000-0000-0000-000000000429', '00000000-0000-0000-0000-000000000341', 'KINEA RENDIMENTOS IMOBILIÁRIOS FII RESP LIM', 'FUND', '16706958000132', NULL),
   ('00000000-0000-0000-0000-000000000430', NULL, 'ISHARES IBOVESPA FUNDO DE ÍNDICE', 'FUND', '10406511000161', NULL),
   ('00000000-0000-0000-0000-000000000431', NULL, 'ISHARES S&P 500 FUNDO DE ÍNDICE', 'FUND', '19909560000191', NULL),
   ('00000000-0000-0000-0000-000000000432', NULL, 'ISHARES BMFBOVESPA SMALL CAP FUNDO DE ÍNDICE', 'FUND', '10406600000108', NULL),
@@ -166,7 +197,7 @@ FROM (VALUES
   ('00000000-0000-0000-0000-000000000448', NULL, 'Tesouro Nacional', 'GOVERNMENT', NULL, NULL),
   -- FII Opportunity (FTCE11): emissor sem ativo no seed (caso de LEFT JOIN) e o único FII da fonte com imóveis
   -- das 4 classes no informe trimestral (2.7). Nome do Cadastro de Instrumentos (com os dois espaços), CNPJ do informe.
-  ('00000000-0000-0000-0000-000000000449', NULL, 'OPPORTUNITY FDO INV IMOB  RESPONS LIMITADA', 'FUND', '01235622000161', NULL)
+  ('00000000-0000-0000-0000-000000000449', '00000000-0000-0000-0000-000000000339', 'OPPORTUNITY FDO INV IMOB  RESPONS LIMITADA', 'FUND', '01235622000161', NULL)
 ) AS v (id, sector_id, name, kind, cnpj, cvm_code);
 
 INSERT INTO issuers (id, sector_id, name, kind, cnpj, cvm_code)
@@ -182,6 +213,12 @@ FROM seed_issuer s
 WHERE i.name = s.name AND i.id <> s.id
   AND i.sector_id IS NULL AND i.cnpj IS NULL AND i.cvm_code IS NULL
   AND num_nonnulls(s.sector_id, s.cnpj, s.cvm_code) > 0;
+
+-- Emissor já gravado sem setor (banco semeado antes da D67): recebe o setor do seed.
+UPDATE issuers i
+SET sector_id = s.sector_id
+FROM seed_issuer s
+WHERE i.name = s.name AND i.sector_id IS NULL AND s.sector_id IS NOT NULL;
 
 -- 1.4 economic_indexes: os cinco valores de index_code. CDI, Selic, IPCA e IGP-M pelo BCB, API SGS
 -- (api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados); Ibovespa pela página de índices da B3 (D59).

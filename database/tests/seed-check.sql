@@ -27,6 +27,15 @@ BEGIN
   IF EXISTS (SELECT 1 FROM brokers GROUP BY name HAVING count(*) > 1) THEN
     RAISE EXCEPTION 'seed: duas corretoras com o mesmo nome';
   END IF;
+  -- D67: o emissor de todo FII com informe da CVM (mensal ou trimestral) aponta para um segmento de "Fundos Imobiliários".
+  IF EXISTS (SELECT 1 FROM issuers i
+             LEFT JOIN sectors s ON s.id = i.sector_id
+             LEFT JOIN sectors p ON p.id = s.parent_id
+             WHERE (EXISTS (SELECT 1 FROM fii_monthly_reports r WHERE r.issuer_id = i.id)
+                    OR EXISTS (SELECT 1 FROM fii_quarterly_reports r WHERE r.issuer_id = i.id))
+               AND (p.name IS DISTINCT FROM 'Fundos Imobiliários' OR p.parent_id IS NOT NULL)) THEN
+    RAISE EXCEPTION 'seed: FII com informe sem segmento sob Fundos Imobiliários (D67)';
+  END IF;
 END $$;
 
 -- 2. ±10 tuplas por tabela de public (enunciado de BD, item 2). Exceções de domínio fechado (D60d):
@@ -50,7 +59,7 @@ BEGIN
       ('fixed_income_bonds', 10), ('fixed_income_prices', 50), ('fixed_income_types', 8), ('import_batches', 10),
       ('income_distributions', 26), ('index_values', 956), ('indicators', 15), ('issuers', 49), ('operations', 68),
       ('portfolio_goals', 12), ('portfolios', 12), ('price_alerts', 13), ('quotes', 9841), ('received_income', 29),
-      ('saved_screens', 11), ('screen_criteria', 15), ('sectors', 37), ('statement_lines', 44),
+      ('saved_screens', 11), ('screen_criteria', 15), ('sectors', 43), ('statement_lines', 44),
       ('target_allocations', 15), ('tax_assessments', 19), ('tax_categories', 4), ('tax_rules', 4), ('users', 10),
       ('watchlist_items', 13)) AS v (tabela, minimo) LOOP
     EXECUTE format('SELECT count(*) FROM public.%I', t) INTO c;
