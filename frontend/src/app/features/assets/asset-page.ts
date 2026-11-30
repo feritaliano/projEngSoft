@@ -49,21 +49,18 @@ const QUOTE_PERIODS: { period: MarketPeriod; label: string }[] = [
 ];
 /** Chips of the Rentabilidade (C3), default 12 meses: every window but MAX, as in `periods` (handoff, frame 8). */
 const RETURN_PERIODS: MarketPeriod[] = ['P1M', 'P6M', 'P1Y', 'P2Y', 'P5Y'];
-/** Source line of each benchmark card (frame 8). */
+/** Source line of each benchmark card (microcopy, 13.5). */
 const BENCHMARK_SOURCE = {
-  ibov: 'Para comparação. Fonte: B3',
-  cdi: 'Banco Central (SGS)',
-  ipca: 'Banco Central (SGS)',
+  ibov: 'Fonte: B3',
+  cdi: 'Fonte: Banco Central (SGS)',
+  ipca: 'Fonte: Banco Central (SGS)',
 };
 
 /** "24 meses e 5 anos" (microcopy, 13.5: joined by comma and "e"). */
 const AND = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
-/**
- * An asset of the catalog without any close, in the Cotação and the Rentabilidade. shortcut: not in
- * claude/microcopy.md; ask the UX for one.
- */
-const NO_CLOSES = 'Sem fechamentos deste ativo no sistema.';
+/** An asset of the B3 without any close (NO_QUOTE), in place of both charts (microcopy, section 12). */
+const NO_CLOSES = 'Ainda não há fechamento da B3 deste ativo no sistema.';
 /** Windows longer than the history of the asset (microcopy, 13.5). */
 const shortHistory = (windows: string) =>
   `Sem fechamentos suficientes para ${windows}: o histórico do ativo no sistema é menor que a janela.`;

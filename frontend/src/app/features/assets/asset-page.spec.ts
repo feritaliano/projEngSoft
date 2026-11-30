@@ -238,9 +238,9 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
     const cards = [...element.querySelectorAll('dl > div')].map(text);
     expect(cards).toEqual([
       'PETR4 em 12 meses + 15,0% Como foi calculado',
-      'Ibovespa em 12 meses + 12,1% Para comparação. Fonte: B3',
-      'CDI em 12 meses + 11,5% Banco Central (SGS)',
-      'IPCA em 12 meses — Banco Central (SGS)',
+      'Ibovespa em 12 meses + 12,1% Fonte: B3',
+      'CDI em 12 meses + 11,5% Fonte: Banco Central (SGS)',
+      'IPCA em 12 meses — Fonte: Banco Central (SGS)',
     ]);
     expect(button(element, 'Como foi calculado: Rentabilidade de PETR4')).toBeDefined();
     const returns = block(element, 'Rentabilidade acumulada em 12 meses');
@@ -340,7 +340,7 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
     );
   });
 
-  it('an asset of the catalog without any close: "sem cotação" and no chart', async () => {
+  it('an asset of the B3 without any close (NO_QUOTE): "sem cotação", "—" and the text in place of both charts', async () => {
     const noQuote = { comparison: null, unavailableReason: 'NO_QUOTE' as const };
     const element = await open(
       PETR4,
@@ -359,11 +359,31 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
       },
     );
 
+    // "sem cotação" in place of the price, "—" in the cards and the table (microcopy, 12 and 13.5).
     expect(element.textContent).toContain('sem cotação');
+    expect(element.textContent).not.toContain('R$');
+    expect([...element.querySelectorAll('dl > div dd:first-of-type')].map(text)).toEqual([
+      '—',
+      '—',
+      '—',
+      '—',
+    ]);
+    expect(
+      [...element.querySelectorAll('section[aria-labelledby="periods-title"] tbody tr')].map(text),
+    ).toEqual([
+      '1 mês — — — —',
+      '6 meses — — — —',
+      '12 meses — — — —',
+      '24 meses — — — —',
+      '5 anos — — — —',
+    ]);
+
     expect(element.querySelector('[role="img"]')).toBeNull();
-    expect(text(block(element, 'Cotação'))).toContain('Sem fechamentos deste ativo no sistema.');
+    expect(text(block(element, 'Cotação'))).toContain(
+      'Ainda não há fechamento da B3 deste ativo no sistema.',
+    );
     expect(text(block(element, 'Rentabilidade acumulada em 12 meses'))).toContain(
-      'Sem fechamentos deste ativo no sistema.',
+      'Ainda não há fechamento da B3 deste ativo no sistema.',
     );
   });
 
