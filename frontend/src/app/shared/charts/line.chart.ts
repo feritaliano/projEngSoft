@@ -26,7 +26,7 @@ export interface LineChartData {
   titles: readonly string[];
   unit: 'money' | 'percent';
   series: readonly LineSeries[];
-  /** Which axis labels show, for daily points (asset page); by default ECharts spaces them (every 2 on mobile). */
+  /** Which axis labels show, for daily points (asset page). */
   showLabel?: (index: number) => boolean;
 }
 
@@ -67,7 +67,7 @@ export function lineChart(data: LineChartData, style: ChartStyle): EChartsCoreOp
       data: [...data.labels],
       axisLine: { lineStyle: { color: style.grid } },
       axisTick: { show: false },
-      // Mobile: a label every 2 points (months).
+      // The labels the caller picks; else ECharts spaces them, and on mobile a label every 2 points (months).
       axisLabel: { ...text, interval: data.showLabel ?? (style.compact ? 1 : 'auto') },
     },
     yAxis: {

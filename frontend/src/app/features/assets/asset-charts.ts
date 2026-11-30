@@ -14,15 +14,18 @@ export const PERIOD_NAME: Record<MarketPeriod, string> = {
 };
 
 /**
- * Axis of daily points: "dd/mm" in a month (ECharts spaces them); longer, the month at its first trading day (the
- * first point starts mid-month, so it has no label), at most 12 of them (every 2 months on mobile, handoff "Gráficos
- * no mobile"), with the year beyond 12 months.
+ * Axis of daily points. In a month window, or a series inside one month (a short history), every day as "dd/mm",
+ * spaced by lineChart. Longer, the month at its first trading day: the first point starts mid-month, so index 0 has
+ * no label; at most 12 months on desktop and twice that step on mobile (handoff, "Gráficos no mobile"); with the year
+ * beyond 12 months.
  */
 export function dailyAxis(dates: readonly string[], period: MarketPeriod, compact: boolean) {
-  if (period === 'P1M') return { labels: dates.map((d) => formatDate(d).slice(0, 5)) };
   const starts = dates.flatMap((d, i) =>
     i && d.slice(0, 7) !== dates[i - 1].slice(0, 7) ? [i] : [],
   );
+  if (period === 'P1M' || !starts.length) {
+    return { labels: dates.map((d) => formatDate(d).slice(0, 5)) };
+  }
   const step = Math.ceil(starts.length / 12) * (compact ? 2 : 1);
   const shown = new Set(starts.filter((_, n) => n % step === 0));
   const withYear = period !== 'P6M' && period !== 'P1Y';

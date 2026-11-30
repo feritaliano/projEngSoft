@@ -57,6 +57,10 @@ describe('dailyAxis (frame 8: daily closes on a time axis)', () => {
     expect(dailyAxis(dates, 'P6M', false).labels[2]).toBe('fev');
   });
 
+  it('falls back to dd/mm when a longer window has its closes inside one month (short history)', () => {
+    expect(dailyAxis(dates.slice(0, 2), 'P1Y', false)).toEqual({ labels: ['28/01', '29/01'] });
+  });
+
   it('keeps at most 12 months on desktop and every other one on mobile (handoff, mobile)', () => {
     // 25 months: 24 month starts after the first point.
     const days = Array.from({ length: 25 }, (_, n) =>
