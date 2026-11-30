@@ -1,40 +1,22 @@
-import { Page, Response, expect, test } from '@playwright/test';
-import { kpi, openDataTables, openLongoPrazo, seriousViolations, signIn } from './support';
+import { expect, test } from '@playwright/test';
+import {
+  api,
+  date,
+  decimal,
+  json,
+  kpi,
+  money,
+  openDataTables,
+  openLongoPrazo,
+  seq,
+  seriousViolations,
+  signIn,
+  signedPercent,
+} from './support';
 
 // S1+ (D64, W5): the List and the Detail with the market numbers, against the real API and the seed, whose quotes and
 // indexes go up to its last trading day (BD-4). The screen is checked against the answers of the API: the front
 // formats, the backend computes (D28). Number() and Intl here are test code, not src/app.
-
-// Intl formats the decimal string itself, as the app does, so a value ending in 5 rounds the same way on both sides.
-const decimal = (value: string) => value as Intl.StringNumericLiteral;
-const money = (value: string) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(decimal(value));
-const signedPercent = (value: string, places = 2) =>
-  `${new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: places,
-    maximumFractionDigits: places,
-    signDisplay: 'exceptZero',
-  })
-    .format(decimal(value))
-    .replace('+', '+ ')
-    .replace('-', '− ')}%`;
-const date = (iso: string) => iso.split('-').reverse().join('/');
-/**
- * The texts in this order, whatever the whitespace between the elements. A RegExp is matched against the raw text
- * (Playwright normalizes only string expectations), so every space also matches the no-break space of Intl.
- */
-const seq = (...parts: string[]) =>
-  new RegExp(
-    parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s')).join('\\s*'),
-  );
-/** The answer of a call, failing with its status (not a timeout) when the API errs. */
-const json = async (response: Promise<Response>) => {
-  const answer = await response;
-  expect(answer.status(), answer.url()).toBe(200);
-  return answer.json();
-};
-const api = (page: Page, path: RegExp) =>
-  page.waitForResponse((r) => path.test(new URL(r.url()).pathname));
 
 test('the List shows "Patrimônio somado" and, on each card, the equity and the returns of the API (B8, B10)', async ({
   page,

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { Page, expect } from '@playwright/test';
+import { Page, Response, expect } from '@playwright/test';
 
 // Demo user of the seed (database/sql/inserts.sql). Each test signs in on its own (rotating refresh, D39).
 export const DEMO = { email: 'demo@carteirab3.dev', password: 'demo-carteira-2026' };
@@ -100,3 +100,35 @@ export const fill = async (page: Page, operation: Operation) => {
   await page.getByLabel('Preço unitário (R$)').fill(operation.price);
   await page.getByLabel('Custos (R$)').fill(operation.fees);
 };
+
+// Market numbers (S1+): the screen is checked against the answers of the API. Number() and Intl here are test code.
+// Intl formats the decimal string itself, as the app does, so a value ending in 5 rounds the same way on both sides.
+export const decimal = (value: string) => value as Intl.StringNumericLiteral;
+export const money = (value: string) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(decimal(value));
+export const signedPercent = (value: string, places = 2) =>
+  `${new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+    signDisplay: 'exceptZero',
+  })
+    .format(decimal(value))
+    .replace('+', '+ ')
+    .replace('-', '− ')}%`;
+export const date = (iso: string) => iso.split('-').reverse().join('/');
+/**
+ * The texts in this order, whatever the whitespace between the elements. A RegExp is matched against the raw text
+ * (Playwright normalizes only string expectations), so every space also matches the no-break space of Intl.
+ */
+export const seq = (...parts: string[]) =>
+  new RegExp(
+    parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s')).join('\\s*'),
+  );
+/** The answer of a call, failing with its status (not a timeout) when the API errs. */
+export const json = async (response: Promise<Response>) => {
+  const answer = await response;
+  expect(answer.status(), answer.url()).toBe(200);
+  return answer.json();
+};
+export const api = (page: Page, path: RegExp) =>
+  page.waitForResponse((r) => path.test(new URL(r.url()).pathname));
