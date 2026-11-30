@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { Page, Response, expect } from '@playwright/test';
+import { Locator, Page, Response, expect } from '@playwright/test';
 
 // Demo user of the seed (database/sql/inserts.sql). Each test signs in on its own (rotating refresh, D39).
 export const DEMO = { email: 'demo@carteirab3.dev', password: 'demo-carteira-2026' };
@@ -64,6 +64,17 @@ export const launch = async (
   await page.getByRole('button', { name: button }).click();
   await expect(page.getByRole('status').filter({ hasText: notice })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Ativo' })).toHaveValue('');
+};
+
+/**
+ * The "Como foi calculado" trigger of each label is in the block (B13). It is an icon without text, so the visible text
+ * of a row does not show it: it is found by its accessible name, "Como foi calculado: {Rótulo}" (microcopy, section 1).
+ */
+export const expectExplainers = async (scope: Locator, ...labels: string[]) => {
+  for (const label of labels)
+    await expect(
+      scope.getByRole('button', { name: `Como foi calculado: ${label}`, exact: true }),
+    ).toBeVisible();
 };
 
 export const positionRow = (page: Page, table: string, asset: string) =>

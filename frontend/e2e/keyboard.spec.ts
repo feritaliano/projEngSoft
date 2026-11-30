@@ -1,5 +1,5 @@
 import { Locator, Page, expect, test } from '@playwright/test';
-import { DEMO, kpi, positionRow, summary, tabs } from './support';
+import { DEMO, expectExplainers, kpi, positionRow, summary, tabs } from './support';
 
 // R1, handoff U5: the main flow of the S1 with the keyboard only (Tab, Shift+Tab, Enter, Space, arrows and Escape; no
 // click and no fill). Against the real API and the seed; the operation goes to a portfolio of its own and is deleted
@@ -112,9 +112,9 @@ test('the main flow works with the keyboard only, with visible focus and the foc
   await page.keyboard.press('Enter');
 
   await expect(kpi(page, 'Custo total')).toHaveText('R$ 300,00');
-  await expect(positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4')).toContainText(
-    /10\s*R\$\s30,00\s*ⓘ\s*R\$\s300,00/,
-  );
+  const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
+  await expect(petr4).toContainText(/10\s*R\$\s30,00\s*R\$\s300,00/);
+  await expectExplainers(petr4, 'Preço médio (PM)');
 
   // "Como foi calculado": Enter opens, the focus goes to the title, Tab goes to "Fechar" in the panel (a modal
   // <dialog>: the page behind is inert), Esc closes and the focus goes back to the trigger.

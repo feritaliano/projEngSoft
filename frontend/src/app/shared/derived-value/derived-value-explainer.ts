@@ -14,6 +14,7 @@ import { DerivedValue } from '../../api/models';
 import { ExplainedAsset, Explained, explain, triggerLabel } from './explanation';
 import { EXPLAINER_TEXTS } from './microcopy.pt-BR';
 import { assetName } from '../assets/asset-type';
+import { Icon } from '../ui/icon';
 
 let nextId = 0;
 
@@ -25,6 +26,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-derived-value-explainer',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex' },
   template: `
@@ -41,7 +43,7 @@ let nextId = 0;
       @if (link(); as text) {
         {{ text }}
       } @else {
-        <span aria-hidden="true">ⓘ</span>
+        <app-icon name="info" />
       }
     </button>
     <dialog

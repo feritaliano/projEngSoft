@@ -1,5 +1,15 @@
 import { Page, expect, test } from '@playwright/test';
-import { fill, kpi, launch, openLongoPrazo, positionRow, signIn, summary, tabs } from './support';
+import {
+  expectExplainers,
+  fill,
+  kpi,
+  launch,
+  openLongoPrazo,
+  positionRow,
+  signIn,
+  summary,
+  tabs,
+} from './support';
 
 // R1: the S1 from end to end against the real API and the seed (job e2e), no mock. The first test starts from a new
 // account, so it depends on nothing of the seed but the catalog and the brokers.
@@ -78,9 +88,9 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await expect(page.getByText('3 operações · 1 ativo')).toBeVisible();
   await expect(kpi(page, 'Custo total')).toHaveText('R$ 4.807,50');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 392,50');
-  await expect(positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4')).toContainText(
-    /150\s*R\$\s32,05\s*ⓘ\s*R\$\s4\.807,50\s*ⓘ\s*\+ R\$\s392,50/,
-  );
+  const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
+  await expect(petr4).toContainText(/150\s*R\$\s32,05\s*R\$\s4\.807,50\s*\+ R\$\s392,50/);
+  await expectExplainers(petr4, 'Preço médio (PM)', 'Custo total');
 
   // Edit the second buy to 36,00 (RN09): PM (3.005,00 + 3.605,00) / 200 = 33,05;
   // profit 2.000,00 − 5,00 − 1.652,50 = 342,50; cost 150 × 33,05 = 4.957,50.

@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import {
+  expectExplainers,
   fill,
   kpi,
   launch,
@@ -76,9 +77,9 @@ test('launches a buy and a sell with profit through the form and sees the positi
 
   await page.getByRole('link', { name: 'Ver carteira' }).click();
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 492,50');
-  await expect(positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4')).toContainText(
-    /50\s*R\$\s30,05\s*ⓘ\s*R\$\s1\.502,50/,
-  );
+  const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
+  await expect(petr4).toContainText(/50\s*R\$\s30,05\s*R\$\s1\.502,50/);
+  await expectExplainers(petr4, 'Preço médio (PM)');
 });
 
 test('refuses to delete a buy a later sell needs (RN10) and deletes after the confirmation (C3)', async ({

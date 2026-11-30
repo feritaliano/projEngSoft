@@ -47,6 +47,9 @@ describe('DerivedValueExplainer (C1)', () => {
     const { trigger, dialog } = await render();
 
     expect(trigger.getAttribute('aria-label')).toBe('Como foi calculado: Custo total');
+    // The ⓘ is the Material "info" icon, not a glyph that depends on the font.
+    expect(trigger.querySelector('app-icon[name="info"] svg')).not.toBeNull();
+    expect(trigger.textContent?.trim()).toBe('');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('aria-controls')).toBe(dialog.id);
     expect(dialog.open).toBe(false);

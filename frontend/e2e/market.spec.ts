@@ -3,6 +3,7 @@ import {
   api,
   date,
   decimal,
+  expectExplainers,
   json,
   kpi,
   money,
@@ -28,13 +29,14 @@ test('the List shows "Patrimônio somado" and, on each card, the equity and the 
   const list: { name: string; equity?: { value: string }; returns?: Record<string, never> }[] =
     await json(listResponse);
 
-  await expect(page.getByText('Patrimônio somado:')).toContainText(
+  const equity = page.getByText('Patrimônio somado:');
+  await expect(equity).toContainText(
     seq(
       `Patrimônio somado: ${money(totals.equity.value)}`,
-      'ⓘ',
       `· fechamento de ${date(totals.marketData.closeDate)} · B3`,
     ),
   );
+  await expectExplainers(equity, 'Patrimônio somado');
 
   const card = (name: string) =>
     page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
@@ -116,22 +118,19 @@ test('the Detail shows the indicators, the market columns, the allocation and th
   // Market columns of B8: PETR4 by its close, BTC by its cost ("pelo custo", "sem cotação", D55).
   const table = page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' });
   const petr4 = positions.find((p) => p.asset.ticker === 'PETR4')!;
-  await expect(table.getByRole('row').filter({ hasText: 'PETR4' })).toContainText(
-    seq(
-      money(petr4.marketValue!.value),
-      'ⓘ',
-      signedPercent(petr4.unrealizedProfitPercent!.value, 1),
-      'ⓘ',
-    ),
+  const petr4Row = table.getByRole('row').filter({ hasText: 'PETR4' });
+  await expect(petr4Row).toContainText(
+    seq(money(petr4.marketValue!.value), signedPercent(petr4.unrealizedProfitPercent!.value, 1)),
   );
+  await expectExplainers(petr4Row, 'Valor de mercado', 'Variação sobre o PM');
   const btc = positions.find((p) => p.asset.ticker === 'BTC')!;
   expect(btc.unavailableReason).toBe('NO_QUOTE');
   await expect(table.getByRole('row').filter({ hasText: 'BTC' })).toContainText(
     /pelo custo\s*sem cotação/,
   );
-  await expect(table.getByRole('row').filter({ hasText: /^\s*Total/ })).toContainText(
-    seq(money(summary.equity.value), 'ⓘ', '100%'),
-  );
+  const totalRow = table.getByRole('row').filter({ hasText: /^\s*Total/ });
+  await expect(totalRow).toContainText(seq(money(summary.equity.value), '100%'));
+  await expectExplainers(totalRow, 'Patrimônio');
   const stocks = allocation.byClass.find((c: { assetType: string }) => c.assetType === 'STOCK');
   const stocksShare = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 1,
