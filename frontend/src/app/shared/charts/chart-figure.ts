@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import type { EChartsCoreOption } from 'echarts/core';
 import { NGX_ECHARTS_CONFIG, NgxEchartsDirective } from 'ngx-echarts';
+import { ThemeService } from '../../core/layout/theme.service';
 
 /** Loads ECharts when a chart first renders (D64d); a spec swaps it for a promise that never resolves. */
 export const ECHARTS_LOADER = new InjectionToken<() => Promise<unknown>>('ECHARTS_LOADER', {
@@ -201,20 +202,19 @@ export class ChartFigure {
 
   protected readonly open = signal(false);
   protected readonly tableId = `chart-table-${nextId++}`;
-  /** Bumped when the theme or the width class changes. */
+  /** Bumped when the width class changes. */
   private readonly changes = signal(0);
   private readonly narrow = media('(max-width: 767px)');
+  private readonly theme = inject(ThemeService).theme;
   protected readonly option = computed(() => {
     this.changes();
+    this.theme(); // the header button or the system switched the tokens (D65)
     return this.build()(readStyle(this.narrow?.matches ?? false));
   });
 
   constructor() {
     const bump = () => this.changes.update((n) => n + 1);
-    const queries = [this.narrow, media('(prefers-color-scheme: dark)')];
-    for (const query of queries) query?.addEventListener('change', bump);
-    inject(DestroyRef).onDestroy(() => {
-      for (const query of queries) query?.removeEventListener('change', bump);
-    });
+    this.narrow?.addEventListener('change', bump);
+    inject(DestroyRef).onDestroy(() => this.narrow?.removeEventListener('change', bump));
   }
 }

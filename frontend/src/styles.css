@@ -38,38 +38,41 @@
   --color-chart-6: #008300;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --color-bg-canvas: #0f1419;
-    --color-bg-surface: #171c23;
-    --color-bg-subtle: #20262e;
-    --color-bg-inverse: #e8ecf1;
-    --color-border-default: #2c343e;
-    --color-border-strong: #6b7684;
-    --color-text-primary: #e8ecf1;
-    --color-text-secondary: #a3adb9;
-    --color-text-on-primary: #0b1e24;
-    --color-text-link: #7cc7da;
-    --color-primary-default: #5bb4cb;
-    --color-primary-hover: #7cc7da;
-    --color-primary-subtle: #12333c;
-    --color-positive-text: #6fcf97;
-    --color-positive-subtle: #12291c;
-    --color-negative-text: #f28b82;
-    --color-negative-subtle: #3a1714;
-    --color-negative-default: #e5675c;
-    --color-warning-text: #f0b35a;
-    --color-warning-subtle: #33240a;
-    --color-focus-ring: #6ea8fe;
-    --color-overlay-scrim: #000000;
-    --color-chart-1: #3987e5;
-    --color-chart-2: #d95926;
-    --color-chart-3: #199e70;
-    --color-chart-4: #c98500;
-    --color-chart-5: #d55181;
-    --color-chart-6: #008300;
-  }
+/*
+ * Dark mode: data-theme on <html>, set by index.html and ThemeService (D65). angular.json turns off the critical CSS
+ * inlining: it matches the rules against index.html, which has no data-theme, and would leave this block out (light
+ * flash before the stylesheet loads).
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg-canvas: #0f1419;
+  --color-bg-surface: #171c23;
+  --color-bg-subtle: #20262e;
+  --color-bg-inverse: #e8ecf1;
+  --color-border-default: #2c343e;
+  --color-border-strong: #6b7684;
+  --color-text-primary: #e8ecf1;
+  --color-text-secondary: #a3adb9;
+  --color-text-on-primary: #0b1e24;
+  --color-text-link: #7cc7da;
+  --color-primary-default: #5bb4cb;
+  --color-primary-hover: #7cc7da;
+  --color-primary-subtle: #12333c;
+  --color-positive-text: #6fcf97;
+  --color-positive-subtle: #12291c;
+  --color-negative-text: #f28b82;
+  --color-negative-subtle: #3a1714;
+  --color-negative-default: #e5675c;
+  --color-warning-text: #f0b35a;
+  --color-warning-subtle: #33240a;
+  --color-focus-ring: #6ea8fe;
+  --color-overlay-scrim: #000000;
+  --color-chart-1: #3987e5;
+  --color-chart-2: #d95926;
+  --color-chart-3: #199e70;
+  --color-chart-4: #c98500;
+  --color-chart-5: #d55181;
+  --color-chart-6: #008300;
 }
 
 @theme {

@@ -2,6 +2,7 @@ import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { chartTesting } from '../../../testing/charts';
 import { text } from '../../../testing/text';
+import { ThemeService } from '../../core/layout/theme.service';
 import { ChartFigure, ChartStyle, DataTable, ECHARTS_LOADER, LegendItem } from './chart-figure';
 
 @Component({
@@ -143,10 +144,14 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
   });
 
   it('builds the option with the tokens of the theme, again when the theme or the width changes', async () => {
+    let narrow = true;
     const listeners: (() => void)[] = [];
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 767px)',
-      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+      get matches() {
+        return query === '(max-width: 767px)' && narrow;
+      },
+      addEventListener: (_: string, listener: () => void) =>
+        query === '(max-width: 767px)' && listeners.push(listener),
       removeEventListener: vi.fn(),
     }));
     document.documentElement.style.setProperty('--color-chart-1', '#2a78d6');
@@ -156,15 +161,21 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
 
       expect(host.styles.at(-1)).toMatchObject({ compact: true });
       expect(host.styles.at(-1)?.series[0]).toBe('#2a78d6');
-      expect(listeners).toHaveLength(2); // narrow screen and dark scheme
 
       document.documentElement.style.setProperty('--color-chart-1', '#3987e5');
-      listeners[1]();
+      TestBed.inject(ThemeService).toggle();
       await fixture.whenStable();
       expect(host.styles.at(-1)?.series[0]).toBe('#3987e5');
+
+      narrow = false;
+      listeners[0]();
+      await fixture.whenStable();
+      expect(host.styles.at(-1)).toMatchObject({ compact: false });
     } finally {
       vi.unstubAllGlobals();
       document.documentElement.style.removeProperty('--color-chart-1');
+      delete document.documentElement.dataset['theme'];
+      localStorage.clear();
     }
   });
 });

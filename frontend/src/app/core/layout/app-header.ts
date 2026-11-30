@@ -7,7 +7,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Icon } from '../../shared/ui/icon';
 import { AuthService } from '../auth/auth.service';
+import { ThemeService } from './theme.service';
 
 /** S1 navigation only (D41): later stages add their items when delivered. */
 const NAV_ITEMS = [
@@ -15,10 +17,13 @@ const NAV_ITEMS = [
   { path: '/ativos', label: 'Ativos' },
 ] as const;
 
-/** Figma "AppHeader" (frame L): Desktop with user menu, Mobile with a sheet holding the same items. */
+/**
+ * Figma "AppHeader" (frame L): Desktop with user menu, Mobile with a sheet holding the same items; the theme button
+ * sits beside the user menu (desktop) and Menu (mobile), D65.
+ */
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'closeMenus(true)',
@@ -52,7 +57,18 @@ const NAV_ITEMS = [
           }
         </nav>
 
-        <div class="ml-auto flex items-center">
+        <div class="ml-auto flex items-center gap-2">
+          <!-- D65: the icon and the label say the theme the click turns on. -->
+          <button
+            type="button"
+            class="flex size-11 items-center justify-center rounded-md border border-default text-primary transition-colors duration-150 ease-out hover:bg-subtle md:size-9.5"
+            [attr.aria-label]="
+              theme.theme() === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'
+            "
+            (click)="theme.toggle()"
+          >
+            <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
+          </button>
           @if (auth.user(); as user) {
             <div class="relative hidden md:block">
               <button
@@ -142,6 +158,7 @@ const NAV_ITEMS = [
 })
 export class AppHeader {
   protected readonly auth = inject(AuthService);
+  protected readonly theme = inject(ThemeService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly userButton = viewChild<ElementRef<HTMLButtonElement>>('userButton');
   private readonly mobileButton = viewChild<ElementRef<HTMLButtonElement>>('mobileButton');

@@ -49,6 +49,11 @@ describe('AppHeader', () => {
     auth = TestBed.inject(AuthService);
   });
 
+  afterEach(() => {
+    delete document.documentElement.dataset['theme'];
+    localStorage.clear();
+  });
+
   it('has a main navigation with only the S1 items: Carteiras and Ativos', async () => {
     await render();
 
@@ -138,6 +143,32 @@ describe('AppHeader', () => {
     (sheet.querySelector('nav a') as HTMLAnchorElement).click();
     await settle();
     expect(el.querySelector('#mobile-menu')).toBeNull();
+  });
+
+  it('the theme button, beside the user menu and Menu, shows the moon in the light theme and switches to dark (D65)', async () => {
+    signIn();
+    await render();
+    const actions = button('Menu').parentElement as HTMLElement;
+    const themeButton = () =>
+      actions.querySelector<HTMLButtonElement>('button[aria-label^="Ativar tema"]')!;
+    const path = () => themeButton().querySelector('path')?.getAttribute('d');
+
+    // One button for both layouts: in the same row as the user menu (desktop) and Menu (mobile).
+    expect(actions.contains(button('Ana Lima'))).toBe(true);
+    expect(themeButton().getAttribute('aria-label')).toBe('Ativar tema escuro');
+    expect(path()).toMatch(/^M15\.75 9\.59/); // moon
+
+    themeButton().click();
+    await settle();
+
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(themeButton().getAttribute('aria-label')).toBe('Ativar tema claro');
+    expect(path()).toMatch(/^M12\.5 9/); // sun
+
+    themeButton().click();
+    await settle();
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(themeButton().getAttribute('aria-label')).toBe('Ativar tema escuro');
   });
 
   it('Esc closes the mobile menu and returns the focus to its button', async () => {
