@@ -124,6 +124,7 @@ S1+ (D64, 25/11/2026): parte do S2 e do S9 entra antes de 06/12 (B8, B9, B10, B1
   - link do arquivo Figma;
   - tabela: frame (tela, componente ou shell) | ID do S1 | link do frame (URL com `node-id`) | estados com link | componentes do design system usados | tarefa do frontend (W2, W3, W4);
   - divergências conhecidas entre o Figma e o design system, se houver (o padrão é nenhuma).
+- Variante ou estado novo entra, na mesma tarefa, na tabela 'Frames do S1' do handoff, com link; nenhuma linha da tabela fica com menos estados do que o Figma (U7c, 30/11/2026).
 
 ## Princípios obrigatórios
 - Heurísticas de Nielsen como critério de revisão de toda tela.
