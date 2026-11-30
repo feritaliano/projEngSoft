@@ -101,7 +101,7 @@ export const fill = async (page: Page, operation: Operation) => {
   await page.getByLabel('Custos (R$)').fill(operation.fees);
 };
 
-// Market numbers (S1+): the screen is checked against the answers of the API. Number() and Intl here are test code.
+// Market numbers (S1+): the screen is checked against the answers of the API. Intl here is test code.
 // Intl formats the decimal string itself, as the app does, so a value ending in 5 rounds the same way on both sides.
 export const decimal = (value: string) => value as Intl.StringNumericLiteral;
 export const money = (value: string) =>

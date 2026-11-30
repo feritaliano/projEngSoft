@@ -16,7 +16,7 @@ import {
 
 // S1+ (D64, W5): the List and the Detail with the market numbers, against the real API and the seed, whose quotes and
 // indexes go up to its last trading day (BD-4). The screen is checked against the answers of the API: the front
-// formats, the backend computes (D28). Number() and Intl here are test code, not src/app.
+// formats, the backend computes (D28). Intl here is test code, not src/app.
 
 test('the List shows "Patrimônio somado" and, on each card, the equity and the returns of the API (B8, B10)', async ({
   page,

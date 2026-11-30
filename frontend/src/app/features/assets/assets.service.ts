@@ -37,6 +37,7 @@ export class AssetsService {
       pageSize: CATALOG_PAGE_SIZE,
     }).pipe(map((r) => r.body));
   }
+
   /** GET /assets/:ticker: 404 for an unknown ticker (fixed income has none). */
   get(ticker: string): Observable<AssetDto> {
     return assetsControllerGet(this.http, this.rootUrl, { ticker }).pipe(map((r) => r.body));
@@ -49,7 +50,7 @@ export class AssetsService {
     );
   }
 
-  /** GET /assets/:ticker/performance (C3): return by window against CDI, Ibovespa and IPCA, the chart of one. */
+  /** GET /assets/:ticker/performance (C3): every window against CDI, Ibovespa and IPCA, and the chart of `period`. */
   performance(ticker: string, period: MarketPeriod): Observable<AssetPerformance> {
     return assetMarketControllerPerformance(this.http, this.rootUrl, { ticker, period }).pipe(
       map((r) => r.body),
