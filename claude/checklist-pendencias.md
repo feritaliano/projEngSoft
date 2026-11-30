@@ -22,7 +22,7 @@
 - [x] **Agente de backend: K7** (B8, B9, B10, B11), **mesclado até 30/11**. **Feito (PR #70, mesclado em 28/11).** TWR conferida contra um cálculo independente (G-S2a atendido; o B10 fica). Nenhum evento corporativo fora da lista da seção 6.2 de `fontes-poc.md`.
 - [x] **Agente de backend: K6-fix** (28/11): o worker recupera os pregões perdidos (D64c). **Feito (PR #71).**
 - [x] **Agentes de banco e de backend: IDX** (28/11): índice de `quotes(quote_date)` a partir da medição do K7, sem cache. **Feito (PR #72).**
-- [ ] **Agente de backend: K8** (C2, C3), 26–30/11.
+- [x] **Agente de backend: K8** (C2, C3), 26–30/11. **Feito (PR #75, mesclado em 29/11).**
 ## 2. Agora (até 30/11)
 - [x] ~~Agente de banco: P4 (relatório da Parte 2)~~, gerado em 24/11 (`database/entrega/`).
 - [ ] **Você: enviar a Parte 2 até 30/11** (prazo da disciplina: 07/12): `BD_Parte2_CarteiraB3.pdf` e os dois `.sql` de `database/entrega/`.
@@ -33,7 +33,7 @@
 - [x] **Agente de UX/UI: UX-2** (25–27/11; **concluído em 28/11**, atrasado pelo contrato): microcopy dos 19 `formulaCode` (`claude/microcopy.md`, seções 12, 13 e 13.6) e handoff da Lista, do Detalhe e da página do ativo só com C2 e C3 (`claude/handoff-ux.md`, seção "S1+ (D64)", com frames, estados, mobile, gráficos acessíveis, contraste e foco e o contrato do PR #68). Libera o W5 e o W6.
 - [x] **Agente de frontend: FE-3** (25–26/11): E2E local contra `carteira_test` documentado (N1), N2–N5, actions dos jobs `frontend` e `e2e` (N7), checklist dos PRs (N8). **Feito (PR #77, mesclado em 29/11, com atraso).**
 - [x] **Agente de frontend: R1-b** (25–26/11): estados mobile com teste, projeto Playwright em 390 px com axe, checagem a 320 px (A-2, A-4). **Feito (PRs #76 e #78, mesclados em 29/11, com atraso).**
-- [ ] **Agente de frontend: W5** (27/11–02/12): Lista e Detalhe com valor de mercado, alocação, evolução e rentabilidade (ngx-echarts).
+- [x] **Agente de frontend: W5** (27/11–02/12): Lista e Detalhe com valor de mercado, alocação, evolução e rentabilidade (ngx-echarts). **Feito (PR #80, mesclado em 29/11).**
 - [ ] **Agente de frontend: W6** (30/11–03/12): página do ativo só com C2 e C3.
 - [ ] **Agente de banco: P4 (relatório da Parte 2)**, 28/11–30/11, depois do DADOS. **Enviar a Parte 2 até 30/11** (prazo da disciplina: 07/12).
 - [ ] **Agente de UX/UI: U7c** (até 05/12): handoff e tokens alinhados ao que foi entregue (A-5).
