@@ -23,6 +23,8 @@ let nextId = 0;
  * DerivedValue. Texts by formulaCode from microcopy.pt-BR.ts. The panel is a modal <dialog> (focus stays inside,
  * Esc closes) that slides in from the right on desktop and from the bottom, full screen, on mobile (handoff U5); on
  * open the focus goes to its title and on close back to the trigger. A link of an input swaps the panel to that value.
+ * The panel sits in the DOM of its trigger, often a table cell with whitespace-nowrap: it resets the wrap so the text
+ * breaks at its edge and grows down, never sideways.
  */
 @Component({
   selector: 'app-derived-value-explainer',
@@ -50,7 +52,7 @@ let nextId = 0;
       #panel
       [id]="panelId"
       [attr.aria-labelledby]="titleId"
-      class="m-0 overflow-y-auto bg-surface p-5 text-left text-primary shadow-overlay transition duration-200 ease-out backdrop:bg-scrim/55 starting:opacity-0 max-md:size-full max-md:max-h-none max-md:max-w-none motion-safe:starting:translate-y-full md:top-6 md:right-6 md:bottom-auto md:left-auto md:w-100 md:rounded-lg md:motion-safe:starting:translate-x-full md:motion-safe:starting:translate-y-0"
+      class="m-0 overflow-x-hidden overflow-y-auto bg-surface p-5 text-left whitespace-normal wrap-break-word text-primary shadow-overlay transition duration-200 ease-out backdrop:bg-scrim/55 starting:opacity-0 max-md:size-full max-md:max-h-none max-md:max-w-none motion-safe:starting:translate-y-full md:top-6 md:right-6 md:bottom-auto md:left-auto md:w-100 md:rounded-lg md:motion-safe:starting:translate-x-full md:motion-safe:starting:translate-y-0"
       (cancel)="$event.preventDefault(); close()"
     >
       @if (explanation(); as e) {
@@ -84,7 +86,7 @@ let nextId = 0;
               <ul class="flex flex-col gap-3">
                 @for (row of e.rows; track $index) {
                   <li class="flex items-start gap-3">
-                    <div class="flex flex-1 flex-col">
+                    <div class="flex min-w-0 flex-1 flex-col">
                       <span class="text-body-sm text-primary">{{ row.label }}</span>
                       @if (row.link) {
                         <button

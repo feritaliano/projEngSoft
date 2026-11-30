@@ -117,6 +117,24 @@ describe('DerivedValueExplainer (C1)', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  // jsdom has no Tailwind nor layout: this checks the classes; the E2E of the asset page measures the panel.
+  it('wraps its text at its own edge even inside a nowrap table cell, scrolling only down', async () => {
+    const { dialog } = await render();
+
+    expect(dialog.classList).toContain('whitespace-normal'); // the cell's whitespace-nowrap is inherited
+    expect(dialog.classList).toContain('wrap-break-word'); // a long account breaks anywhere if it must
+    expect(dialog.classList).toContain('overflow-x-hidden');
+    expect(dialog.classList).toContain('overflow-y-auto');
+  });
+
+  it('lets the label of an input shrink beside its value instead of pushing the panel wider', async () => {
+    const { dialog, open } = await render();
+    await open();
+
+    const row = dialog.querySelector('li') as HTMLElement;
+    expect((row.firstElementChild as HTMLElement).classList).toContain('min-w-0');
+  });
+
   it('S1+: fills the group of the label and shows the notes after the explanation (13.3, 13.4)', async () => {
     const fixture = TestBed.createComponent(GroupHost);
     document.body.appendChild(fixture.nativeElement);

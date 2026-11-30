@@ -177,6 +177,20 @@ test('the catalog opens the page of PETR4: last close, change of the day, Cotaç
   await expect(panel).toContainText('a partir dos fechamentos publicados pela B3 (COTAHIST).');
   await panel.getByRole('button', { name: 'Fechar' }).click();
 
+  // A panel opened from a nowrap cell of the table wraps its text: no block of it scrolls sideways.
+  await table
+    .getByRole('button', { name: 'Como foi calculado: Ibovespa no período' })
+    .first()
+    .click();
+  await expect(panel).toBeVisible();
+  const sideways = await panel.evaluate(
+    (dialog) =>
+      [dialog, ...dialog.querySelectorAll('div')].filter((e) => e.scrollWidth > e.clientWidth)
+        .length,
+  );
+  expect(sideways, 'blocks of the panel wider than the panel').toBe(0);
+  await panel.getByRole('button', { name: 'Fechar' }).click();
+
   // No C4 (Indicadores), C8 (Imóveis), dividends nor download or export of the series (D64b, D59b).
   await noExport(page);
   await expect(
