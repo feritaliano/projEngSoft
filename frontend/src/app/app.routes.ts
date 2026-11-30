@@ -62,6 +62,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/assets/assets-page').then((m) => m.AssetsPage),
       },
       {
+        path: 'ativos/:ticker',
+        title: 'Ativo · Carteira B3',
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/assets/asset-page').then((m) => m.AssetPage),
+      },
+      {
         path: '**',
         title: 'Página não encontrada · Carteira B3',
         loadComponent: () => import('./core/layout/not-found-page').then((m) => m.NotFoundPage),

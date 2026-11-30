@@ -10,12 +10,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Subscription, debounceTime } from 'rxjs';
-import { AssetDto, PortfolioDto } from '../../api/models';
-import { ASSET_TYPE, assetName } from '../../shared/assets/asset-type';
+import { AssetDto } from '../../api/models';
+import { ASSET_TYPE, assetName, hasAssetPage } from '../../shared/assets/asset-type';
 import { plural } from '../../shared/format/pt-br';
 import { AssetAvatar } from '../../shared/ui/asset-avatar';
 import { Badge } from '../../shared/ui/badge';
@@ -24,8 +25,7 @@ import { LoadError, SKELETON_DELAY_MS, expectedFailure } from '../../shared/ui/l
 import { Icon } from '../../shared/ui/icon';
 import { IconButton } from '../../shared/ui/icon-button';
 import { TextField } from '../../shared/ui/text-field';
-import { FormState } from '../operations/operation-form-page';
-import { PortfoliosService } from '../portfolios/portfolios.service';
+import { operationLauncher } from './operation-launcher';
 import { PortfolioPicker } from './portfolio-picker';
 import {
   AssetsService,
@@ -36,11 +36,23 @@ import {
 
 /**
  * Frame 7, asset catalog (C1): search by ticker or issuer name; code, name (issuer), sector and class of each asset.
+ * The code of a stock, FII, ETF or BDR opens its page (C2, C3; D64); fixed income and crypto have none until S11.
  * shortcut: no type chips (GET /assets has no type filter); add them when the API has one.
  */
 @Component({
   selector: 'app-assets-page',
-  imports: [AssetAvatar, Badge, Button, Icon, IconButton, LoadError, PortfolioPicker, TextField],
+  imports: [
+    AssetAvatar,
+    Badge,
+    Button,
+    Icon,
+    IconButton,
+    LoadError,
+    NgTemplateOutlet,
+    PortfolioPicker,
+    RouterLink,
+    TextField,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-6 pb-12 pt-4 md:pt-8">
@@ -132,7 +144,10 @@ import {
                         class="flex items-center gap-3 whitespace-nowrap text-label-md text-primary"
                       >
                         <app-asset-avatar [asset]="asset" />
-                        {{ code(asset) }}
+                        <ng-container
+                          [ngTemplateOutlet]="codeOf"
+                          [ngTemplateOutletContext]="{ $implicit: asset }"
+                        />
                       </span>
                     </th>
                     <td
@@ -150,7 +165,7 @@ import {
                         icon="add"
                         tooltip="Lançar operação"
                         [label]="'Lançar operação de ' + code(asset)"
-                        (click)="launch(asset)"
+                        (click)="launcher.launch(asset)"
                       />
                     </td>
                   </tr>
@@ -163,7 +178,10 @@ import {
               <li class="flex flex-col gap-2 rounded-lg border border-default bg-surface p-4">
                 <span class="flex items-center gap-2 text-label-md text-primary">
                   <app-asset-avatar [asset]="asset" />
-                  {{ code(asset) }}
+                  <ng-container
+                    [ngTemplateOutlet]="codeOf"
+                    [ngTemplateOutletContext]="{ $implicit: asset }"
+                  />
                   <app-badge>{{ type(asset) }}</app-badge>
                 </span>
                 <p class="truncate text-body-md text-primary" [title]="name(asset)">
@@ -176,7 +194,7 @@ import {
                   type="button"
                   class="w-full"
                   [attr.aria-label]="'Lançar operação de ' + code(asset)"
-                  (click)="launch(asset)"
+                  (click)="launcher.launch(asset)"
                 >
                   <app-icon name="plus" />
                   Lançar operação
@@ -204,20 +222,31 @@ import {
       }
     </div>
 
-    @if (picking(); as p) {
+    @if (launcher.picking(); as p) {
       <app-portfolio-picker
         [asset]="code(p.asset)"
         [portfolios]="p.portfolios"
-        (chosen)="open(p.asset, $event)"
-        (cancelled)="picking.set(null)"
+        (chosen)="launcher.open(p.asset, $event)"
+        (cancelled)="launcher.picking.set(null)"
       />
     }
+
+    <ng-template #codeOf let-row>
+      @let asset = asAsset(row);
+      @if (hasPage(asset)) {
+        <a
+          [routerLink]="['/ativos', asset.ticker]"
+          class="inline-flex min-h-11 items-center text-link hover:underline md:min-h-6"
+          >{{ code(asset) }}</a
+        >
+      } @else {
+        {{ code(asset) }}
+      }
+    </ng-template>
   `,
 })
 export class AssetsPage {
   private readonly service = inject(AssetsService);
-  private readonly portfolios = inject(PortfoliosService);
-  private readonly router = inject(Router);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly errors = inject(ErrorHandler);
@@ -232,7 +261,7 @@ export class AssetsPage {
   protected readonly items = signal<AssetDto[]>([]);
   private readonly total = signal(0);
   protected readonly status = signal<'loading' | 'error' | 'ready'>('loading');
-  protected readonly picking = signal<{ asset: AssetDto; portfolios: PortfolioDto[] } | null>(null);
+  protected readonly launcher = operationLauncher();
   protected readonly slow = signal(false);
 
   protected readonly found = computed(
@@ -243,6 +272,8 @@ export class AssetsPage {
   protected readonly pageSize = CATALOG_PAGE_SIZE;
   protected readonly searchMaxLength = SEARCH_MAX_LENGTH;
   protected readonly code = assetName;
+  protected readonly hasPage = (asset: AssetDto) => hasAssetPage(asset.assetType);
+  protected readonly asAsset = (row: AssetDto) => row;
   /** Issuer; crypto has none, so its name (D50). */
   protected readonly name = (asset: AssetDto) => asset.issuer ?? asset.displayName;
   protected readonly sector = (asset: AssetDto) => asset.sector ?? 'Sem classificação na B3';
@@ -257,30 +288,6 @@ export class AssetsPage {
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed())
       .subscribe(() => this.goTo(1));
     this.load();
-  }
-
-  /**
-   * "Lançar operação" (C1): straight to the form with the asset chosen when there is one portfolio; with more, the
-   * dialog asks which. shortcut: without portfolios the list opens, where the empty state creates the first one; ask in the dialog
-   * when a frame has that state.
-   */
-  protected launch(asset: AssetDto): void {
-    this.portfolios.list().subscribe({
-      next: (portfolios) => {
-        if (portfolios.length > 1) this.picking.set({ asset, portfolios });
-        else if (portfolios.length) this.open(asset, portfolios[0].id);
-        else this.router.navigate(['/carteiras']);
-      },
-      error: (error: unknown) => {
-        if (!expectedFailure(error)) this.errors.handleError(error);
-      },
-    });
-  }
-
-  protected open(asset: AssetDto, portfolioId: string): void {
-    this.picking.set(null);
-    const state: FormState = { asset };
-    this.router.navigate(['/carteiras', portfolioId, 'operacoes', 'nova'], { state });
   }
 
   protected turnPage(page: number): void {

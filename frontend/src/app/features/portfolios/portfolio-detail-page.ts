@@ -12,7 +12,7 @@ import {
   signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 import {
   AssetType,
@@ -23,7 +23,7 @@ import {
   ReturnComparison,
 } from '../../api/models';
 import { NotFoundPage } from '../../core/layout/not-found-page';
-import { ASSET_TYPE, assetName } from '../../shared/assets/asset-type';
+import { ASSET_TYPE, assetName, hasAssetPage } from '../../shared/assets/asset-type';
 import { ChartFigure } from '../../shared/charts/chart-figure';
 import {
   TONE_CLASS,
@@ -99,6 +99,7 @@ interface Detail {
     Icon,
     LoadError,
     MarketBlock,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -756,7 +757,16 @@ interface Detail {
         <app-asset-avatar [asset]="position.asset" />
         <!-- With the 8 columns of the S1+, the badge goes below the name when the column is narrow. -->
         <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span class="text-label-md text-primary">{{ name(position) }}</span>
+          <!-- Stocks, FIIs, ETFs and BDRs open their page (C2, C3); fixed income and crypto wait for S11. -->
+          @if (hasPage(position)) {
+            <a
+              [routerLink]="['/ativos', position.asset.ticker]"
+              class="inline-flex min-h-11 items-center text-label-md text-link hover:underline md:min-h-6"
+              >{{ name(position) }}</a
+            >
+          } @else {
+            <span class="text-label-md text-primary">{{ name(position) }}</span>
+          }
           <app-badge>{{ classOf(position.asset.assetType).one }}</app-badge>
         </span>
       </span>
@@ -846,6 +856,7 @@ export class PortfolioDetailPage {
   protected readonly asPosition = (row: Position) => row;
   protected readonly asDerived = (value: DerivedValue | null) => value;
   protected readonly name = (row: Position) => assetName(row.asset);
+  protected readonly hasPage = (row: Position) => hasAssetPage(row.asset.assetType);
   protected readonly quantity = (row: Position) =>
     formatQuantity(row.quantity, row.asset.assetType);
   protected readonly noQuote = (row: Position) => row.unavailableReason === 'NO_QUOTE';

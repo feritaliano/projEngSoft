@@ -339,4 +339,14 @@ describe('AssetsPage (frame 7, C1)', () => {
       expect(navigate).toHaveBeenCalledWith(['/carteiras']);
     });
   });
+
+  it('links the code of stocks, FIIs, ETFs and BDRs to their page; fixed income and crypto have none (S11)', async () => {
+    await open();
+
+    const links = [...element.querySelectorAll('table a')];
+    expect(links.map(text)).toEqual(['ITSA4']);
+    expect(links[0].getAttribute('href')).toBe('/ativos/ITSA4');
+    expect([...element.querySelectorAll('ul a')].map(text)).toEqual(['ITSA4']);
+    expect(text(element.querySelector('tbody tr:nth-child(3) th'))).toBe('BT BTC');
+  });
 });
