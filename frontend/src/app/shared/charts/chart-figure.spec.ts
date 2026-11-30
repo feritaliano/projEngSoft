@@ -7,7 +7,13 @@ import { ChartFigure, ChartStyle, DataTable, ECHARTS_LOADER, LegendItem } from '
 @Component({
   imports: [ChartFigure],
   template: `
-    <app-chart-figure [build]="build" summary="Resumo do gráfico" [legend]="legend" [table]="table">
+    <app-chart-figure
+      [build]="build"
+      summary="Resumo do gráfico"
+      [legend]="legend"
+      [table]="table"
+      alternative="Os mesmos números estão na tabela “Rentabilidade por período”, abaixo."
+    >
       <p>Fonte: B3</p>
     </app-chart-figure>
   `,
@@ -107,7 +113,7 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     expect(handleError).not.toHaveBeenCalled();
   });
 
-  it('without a table of its own, the failure does not point to "Ver tabela de dados" (C3)', async () => {
+  it('without a data table, the failure points to where the page has the same numbers (C3; microcopy, 12)', async () => {
     TestBed.overrideProvider(ECHARTS_LOADER, {
       useValue: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
     });
@@ -119,7 +125,7 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     expect(text(element.querySelector('[role="alert"]'))).toBe(
-      'Não conseguimos desenhar o gráfico.',
+      'Não conseguimos desenhar o gráfico. Os mesmos números estão na tabela “Rentabilidade por período”, abaixo.',
     );
     expect(element.querySelector('button')).toBeNull();
   });

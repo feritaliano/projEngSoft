@@ -343,6 +343,7 @@ export function periodNotes({ periods }: AssetPerformance): string[] {
                       [summary]="figure.summary"
                       [legend]="figure.legend"
                       [table]="figure.table"
+                      alternative="Os mesmos números estão na tabela “Rentabilidade por período”, abaixo."
                     >
                       @for (note of chartNotes(); track note) {
                         <p class="text-caption text-secondary">{{ note }}</p>

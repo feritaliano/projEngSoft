@@ -108,11 +108,13 @@ class ChartLoad {
       }
     </ul>
     @if (chart.failed()) {
-      <!-- shortcut: section 12 of claude/microcopy.md has no text for a chart that fails to draw; ask the UX for one. -->
+      <!-- Microcopy, section 12: the text says where the same numbers are. -->
       <p role="alert" class="text-body-sm text-secondary">
         Não conseguimos desenhar o gráfico.
         @if (table()) {
           Os mesmos dados estão em “Ver tabela de dados”.
+        } @else {
+          {{ alternative() }}
         }
       </p>
     } @else {
@@ -194,6 +196,8 @@ export class ChartFigure {
   readonly legend = input.required<LegendItem[]>();
   /** The points in a table behind "Ver tabela de dados"; null when the page has its own table (13.6, C3). */
   readonly table = input.required<DataTable | null>();
+  /** Without a data table, where the page has the same numbers, said when the chart does not draw (section 12). */
+  readonly alternative = input('');
 
   protected readonly open = signal(false);
   protected readonly tableId = `chart-table-${nextId++}`;

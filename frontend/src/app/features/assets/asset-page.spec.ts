@@ -17,6 +17,7 @@ import { CDI, IBOV, IPCA } from '../../../testing/derived-values';
 import { chartTesting } from '../../../testing/charts';
 import { text } from '../../../testing/text';
 import { SKELETON_DELAY_MS } from '../../shared/ui/load-error';
+import { ECHARTS_LOADER } from '../../shared/charts/chart-figure';
 import { AssetPage, periodNotes } from './asset-page';
 
 const API = 'http://api.test';
@@ -86,6 +87,7 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
   let handleError: ReturnType<typeof vi.fn>;
+  let loadCharts: () => Promise<unknown>;
 
   const market = (path: 'quotes' | 'performance', period: MarketPeriod = 'P1Y') =>
     http.expectOne(
@@ -135,6 +137,8 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
 
   beforeEach(() => {
     handleError = vi.fn();
+    // As chartTesting(): ECharts never loads, unless a test makes it fail.
+    loadCharts = () => new Promise(() => undefined);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -146,6 +150,7 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
         ]),
         { provide: ErrorHandler, useValue: { handleError } },
         chartTesting(),
+        { provide: ECHARTS_LOADER, useValue: () => loadCharts() },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -316,6 +321,23 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
     expect(
       block(element, 'Rentabilidade acumulada em 24 meses').querySelector('[role="img"]'),
     ).toBeNull();
+  });
+
+  it('a chart that does not draw says where the same numbers are: its data table, or the table by period (12)', async () => {
+    loadCharts = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
+    const element = await open();
+    // ngx-echarts starts the chart in a timeout after the view.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await stable();
+
+    expect(text(block(element, 'Cotação').querySelector('[role="alert"]'))).toBe(
+      'Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”.',
+    );
+    expect(
+      text(block(element, 'Rentabilidade acumulada em 12 meses').querySelector('[role="alert"]')),
+    ).toBe(
+      'Não conseguimos desenhar o gráfico. Os mesmos números estão na tabela “Rentabilidade por período”, abaixo.',
+    );
   });
 
   it('an asset of the catalog without any close: "sem cotação" and no chart', async () => {
