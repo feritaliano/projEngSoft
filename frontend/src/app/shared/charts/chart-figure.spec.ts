@@ -7,7 +7,13 @@ import { ChartFigure, ChartStyle, DataTable, ECHARTS_LOADER, LegendItem } from '
 @Component({
   imports: [ChartFigure],
   template: `
-    <app-chart-figure [build]="build" summary="Resumo do gráfico" [legend]="legend" [table]="table">
+    <app-chart-figure
+      [build]="build"
+      summary="Resumo do gráfico"
+      [legend]="legend"
+      [table]="table"
+      alternative="Os mesmos números estão na tabela “Rentabilidade por período”, abaixo."
+    >
       <p>Fonte: B3</p>
     </app-chart-figure>
   `,
@@ -22,7 +28,7 @@ class Host {
     { label: 'Patrimônio', swatch: 'h-0.5 bg-chart-1' },
     { label: 'Valor aplicado', swatch: 'border-t-2 border-dashed border-chart-2' },
   ];
-  readonly table: DataTable = {
+  table: DataTable | null = {
     caption: 'Patrimônio no fechamento de cada mês',
     columns: ['Mês', 'Patrimônio'],
     rows: [['out/2026', 'R$ 16.743,50']],
@@ -77,6 +83,17 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     expect(element.querySelector('table')).toBeNull();
   });
 
+  it('has no "Ver tabela de dados" when the page has the table of its own (C3; microcopy, 13.6)', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.table = null;
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('[role="img"]')).not.toBeNull();
+    expect(element.querySelector('button')).toBeNull();
+    expect(element.querySelector('[role="region"]')).toBeNull();
+  });
+
   it('a chunk of ECharts that fails to load becomes a message; a network failure is not reported (U7a)', async () => {
     const handleError = vi.fn();
     TestBed.overrideProvider(ECHARTS_LOADER, {
@@ -94,6 +111,23 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     expect(element.querySelector('[role="img"]')).toBeNull();
     expect(text(element.querySelector('button'))).toBe('Ver tabela de dados');
     expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('without a data table, the failure points to where the page has the same numbers (C3; microcopy, 12)', async () => {
+    TestBed.overrideProvider(ECHARTS_LOADER, {
+      useValue: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
+    });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.table = null;
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(text(element.querySelector('[role="alert"]'))).toBe(
+      'Não conseguimos desenhar o gráfico. Os mesmos números estão na tabela “Rentabilidade por período”, abaixo.',
+    );
+    expect(element.querySelector('button')).toBeNull();
   });
 
   it('reports a failure of the chunk that is not the network (a bug of the front)', async () => {

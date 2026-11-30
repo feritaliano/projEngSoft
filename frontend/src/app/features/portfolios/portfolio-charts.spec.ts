@@ -35,7 +35,7 @@ describe('figures of the Detail (microcopy, 13.5 and 13.6)', () => {
     expect(plain(figure.summary)).toBe(
       'Patrimônio e valor aplicado de set/2026 a out/2026: patrimônio R$ 16.743,50, valor aplicado R$ 16.151,27.',
     );
-    expect(figure.table.rows.map((row) => row.map(plain))).toEqual([
+    expect(figure.table!.rows.map((row) => row.map(plain))).toEqual([
       ['set/2026', 'R$ 15.800,00', 'R$ 15.100,00'],
       ['out/2026', 'R$ 16.743,50', 'R$ 16.151,27'],
     ]);
@@ -72,7 +72,7 @@ describe('figures of the Detail (microcopy, 13.5 and 13.6)', () => {
       'Ibovespa',
       'IPCA',
     ]);
-    expect(figure.table.rows[1]).toEqual(['out/2026', '+ 9,84%', '+ 11,52%', '+ 12,10%', '—']);
+    expect(figure.table!.rows[1]).toEqual(['out/2026', '+ 9,84%', '+ 11,52%', '+ 12,10%', '—']);
     const option = figure.build(STYLE) as { series: { endLabel: { formatter?: string } }[] };
     // The IPCA of October is not published yet: its line ends at its last value (September).
     expect(option.series.map((s) => s.endLabel.formatter)).toEqual([
@@ -105,7 +105,7 @@ describe('figures of the Detail (microcopy, 13.5 and 13.6)', () => {
       series: [],
     });
     expect(figure.summary).toBe('Rentabilidade acumulada: sem operações ainda.');
-    expect(figure.table.caption).toBe('Rentabilidade acumulada da carteira e dos índices');
+    expect(figure.table!.caption).toBe('Rentabilidade acumulada da carteira e dos índices');
   });
 
   it('missingIndexes says each index without data for the whole window (13.5)', () => {

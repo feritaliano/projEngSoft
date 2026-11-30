@@ -317,6 +317,15 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     expect(element.querySelector('app-asset-avatar')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('links the ticker of stocks, FIIs, ETFs and BDRs to the asset page; fixed income and crypto have none (S11)', async () => {
+    await open();
+    const element = await answer();
+
+    const links = [...element.querySelectorAll('table a')];
+    expect(links.map(text)).toEqual(['ITSA4', 'PETR4', 'BOVA11', 'MXRF11', 'WEGE3']);
+    expect(links[1].getAttribute('href')).toBe('/ativos/PETR4');
+  });
+
   it('names the class alone in the group while the allocation has not come', async () => {
     await open();
     const element = await answer(LONGO, SUMMARY, POSITIONS, { allocation: 'pending' });

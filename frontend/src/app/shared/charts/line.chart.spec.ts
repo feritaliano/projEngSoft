@@ -58,6 +58,14 @@ describe('lineChart (the only place the API strings become number, FE-1)', () =>
     expect(mobile.xAxis.axisLabel.interval).toBe(1);
   });
 
+  it('shows only the axis labels the caller picks, for daily points', () => {
+    const showLabel = (index: number) => index === 0;
+    const option = lineChart({ ...DATA, showLabel }, { ...STYLE, compact: true }) as {
+      xAxis: { axisLabel: { interval: unknown } };
+    };
+    expect(option.xAxis.axisLabel.interval).toBe(showLabel);
+  });
+
   it('has no toolbox: no image or data export (D59b)', () => {
     expect(lineChart(DATA, STYLE)).not.toHaveProperty('toolbox');
   });

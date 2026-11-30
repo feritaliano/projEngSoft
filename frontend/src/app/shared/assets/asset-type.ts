@@ -44,3 +44,7 @@ export const ASSET_TYPE: Record<
 /** The asset as the screens name it (D50, D55): the ticker, or the display name when there is none (fixed income). */
 export const assetName = (asset: { ticker: string | null; displayName: string }): string =>
   asset.ticker ?? asset.displayName;
+
+/** Classes with an asset page (C2, C3; D64): fixed income and crypto have no close until S11 (D55). */
+export const hasAssetPage = (assetType: AssetType): boolean =>
+  assetType !== 'FIXED_INCOME' && assetType !== 'CRYPTO';

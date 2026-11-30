@@ -85,8 +85,8 @@ class ChartLoad {
 /**
  * A chart of the S1+ with its accessible alternative (handoff, "Gráficos (ngx-echarts) e alternativa acessível"):
  * legend in text (aria-hidden: the summary and the table say it), the drawing hidden from screen readers inside a
- * role="img" with the summary, the source note (projected) and the button "Ver tabela de dados" with the same points
- * in a table. The option is rebuilt when the theme changes or the width crosses 768 px, so the colors follow the
+ * role="img" with the summary, the source note (projected) and, unless the page has a table of its own (C3), the
+ * button "Ver tabela de dados" with the same points in a table. The option is rebuilt when the theme changes or the width crosses 768 px, so the colors follow the
  * tokens of the theme.
  */
 @Component({
@@ -108,9 +108,14 @@ class ChartLoad {
       }
     </ul>
     @if (chart.failed()) {
-      <!-- shortcut: text not in claude/microcopy.md yet; UX-2 to confirm it in section 12. -->
+      <!-- Microcopy, section 12: the text says where the same numbers are. -->
       <p role="alert" class="text-body-sm text-secondary">
-        Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”.
+        Não conseguimos desenhar o gráfico.
+        @if (table()) {
+          Os mesmos dados estão em “Ver tabela de dados”.
+        } @else {
+          {{ alternative() }}
+        }
       </p>
     } @else {
       <div role="img" [attr.aria-label]="summary()">
@@ -125,57 +130,59 @@ class ChartLoad {
       </div>
     }
     <ng-content />
-    <button
-      type="button"
-      class="min-h-11 self-start rounded-sm text-label-md text-link hover:underline md:min-h-6"
-      [attr.aria-expanded]="open()"
-      [attr.aria-controls]="tableId"
-      (click)="open.set(!open())"
-    >
-      {{ open() ? 'Ocultar tabela de dados' : 'Ver tabela de dados' }}
-    </button>
-    <!-- The table scrolls sideways inside the card on a phone: the region takes the focus so the keyboard can scroll
-         it (WCAG 2.1.1, axe scrollable-region-focusable), named by the caption of the table. -->
-    <div
-      [id]="tableId"
-      [hidden]="!open()"
-      role="region"
-      [attr.aria-label]="open() ? table().caption : null"
-      [attr.tabindex]="open() ? 0 : null"
-      class="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-    >
-      @if (open()) {
-        <table class="w-full tabular-nums">
-          <caption class="pb-2 text-left text-label-sm text-secondary">
-            {{
-              table().caption
-            }}
-          </caption>
-          <thead class="bg-subtle text-label-sm text-secondary">
-            <tr>
-              @for (column of table().columns; track $index) {
-                <th scope="col" class="px-3 py-2" [class]="$first ? 'text-left' : 'text-right'">
-                  {{ column }}
-                </th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of table().rows; track $index) {
-              <tr class="border-t border-default text-numeric-md text-primary">
-                @for (cell of row; track $index) {
-                  @if ($first) {
-                    <th scope="row" class="px-3 py-2 text-left font-normal">{{ cell }}</th>
-                  } @else {
-                    <td class="whitespace-nowrap px-3 py-2 text-right">{{ cell }}</td>
-                  }
+    @if (table(); as data) {
+      <button
+        type="button"
+        class="min-h-11 self-start rounded-sm text-label-md text-link hover:underline md:min-h-6"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="tableId"
+        (click)="open.set(!open())"
+      >
+        {{ open() ? 'Ocultar tabela de dados' : 'Ver tabela de dados' }}
+      </button>
+      <!-- The table scrolls sideways inside the card on a phone: the region takes the focus so the keyboard can scroll
+           it (WCAG 2.1.1, axe scrollable-region-focusable), named by the caption of the table. -->
+      <div
+        [id]="tableId"
+        [hidden]="!open()"
+        role="region"
+        [attr.aria-label]="open() ? data.caption : null"
+        [attr.tabindex]="open() ? 0 : null"
+        class="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        @if (open()) {
+          <table class="w-full tabular-nums">
+            <caption class="pb-2 text-left text-label-sm text-secondary">
+              {{
+                data.caption
+              }}
+            </caption>
+            <thead class="bg-subtle text-label-sm text-secondary">
+              <tr>
+                @for (column of data.columns; track $index) {
+                  <th scope="col" class="px-3 py-2" [class]="$first ? 'text-left' : 'text-right'">
+                    {{ column }}
+                  </th>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
-      }
-    </div>
+            </thead>
+            <tbody>
+              @for (row of data.rows; track $index) {
+                <tr class="border-t border-default text-numeric-md text-primary">
+                  @for (cell of row; track $index) {
+                    @if ($first) {
+                      <th scope="row" class="px-3 py-2 text-left font-normal">{{ cell }}</th>
+                    } @else {
+                      <td class="whitespace-nowrap px-3 py-2 text-right">{{ cell }}</td>
+                    }
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    }
   `,
 })
 export class ChartFigure {
@@ -187,7 +194,10 @@ export class ChartFigure {
   /** aria-label of the role="img" (microcopy, 13.6). */
   readonly summary = input.required<string>();
   readonly legend = input.required<LegendItem[]>();
-  readonly table = input.required<DataTable>();
+  /** The points in a table behind "Ver tabela de dados"; null when the page has its own table (13.6, C3). */
+  readonly table = input.required<DataTable | null>();
+  /** Without a data table, where the page has the same numbers, said when the chart does not draw (section 12). */
+  readonly alternative = input('');
 
   protected readonly open = signal(false);
   protected readonly tableId = `chart-table-${nextId++}`;
