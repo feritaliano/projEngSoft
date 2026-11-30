@@ -11,13 +11,12 @@ test('on a phone, the price goes below the name and the charts take the width of
   await signIn(page);
   await page.goto('/ativos/PETR4');
   const name = page.getByRole('heading', { name: 'PETR4', level: 1 });
+  const close = page.getByText(/^Fechamento de \d{2}\/\d{2}\/\d{4} · B3$/);
   const launch = page.getByRole('button', { name: 'Lançar operação' });
   await expect(name).toBeVisible();
-  await expect(page.getByText(/^Fechamento de \d{2}\/\d{2}\/\d{4} · B3$/)).toBeVisible();
+  await expect(close).toBeVisible();
   const nameBox = (await name.boundingBox())!;
-  const closeBox = (await page
-    .getByText(/^Fechamento de \d{2}\/\d{2}\/\d{4} · B3$/)
-    .boundingBox())!;
+  const closeBox = (await close.boundingBox())!;
   expect(closeBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
   // Full width inside the 16 px gutters.
   expect(Math.round((await launch.boundingBox())!.width)).toBe(390 - 2 * 16);

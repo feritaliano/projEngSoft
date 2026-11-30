@@ -33,6 +33,8 @@ export function operationLauncher() {
           else if (list.length) open(asset, list[0].id);
           else router.navigate(['/carteiras']);
         },
+        // shortcut: a 5xx or no network shows nothing here but the shell banner; add a notice when the microcopy has
+        // one (as in the catalog since W4b).
         error: (error: unknown) => {
           if (!expectedFailure(error)) errors.handleError(error);
         },

@@ -103,7 +103,8 @@ test('the catalog opens the page of PETR4: last close, change of the day, Cotaç
   const card = (label: string) =>
     page
       .getByRole('term')
-      .filter({ hasText: new RegExp(`^${label}$`) })
+      // A RegExp sees the raw text: the template leaves a space at both ends of the dt.
+      .filter({ hasText: new RegExp(`^\s*${label}\s*$`) })
       .locator('xpath=..');
   await expect(card('PETR4 em 12 meses')).toContainText(seq(cell(year.value)));
   await expect(card('Ibovespa em 12 meses')).toContainText(seq(cell(year.ibov)));
@@ -154,7 +155,8 @@ test('a window chip switches the cards and the chart; one longer than the histor
   await page.goto('/ativos/PETR4');
   const performance: Performance = await json(performanceResponse);
   const short = performance.periods.find((p) => p.unavailableReason === 'SHORT_HISTORY');
-  test.skip(!short, 'every window fits in the history of the seed');
+  // The closes of PETR4 in the seed start on 02/01/2025: 24 months and 5 years are longer (BD-4).
+  expect(short, 'a window longer than the history of PETR4').toBeDefined();
 
   const names: Record<string, string> = {
     P1M: '1 mês',

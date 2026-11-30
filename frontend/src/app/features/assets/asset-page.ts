@@ -58,17 +58,17 @@ const BENCHMARK_SOURCE = {
 /** "24 meses e 5 anos" (microcopy, 13.5: joined by comma and "e"). */
 const AND = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
+/** Windows longer than the history of the asset (microcopy, 13.5). */
+const shortHistory = (windows: string) =>
+  `Sem fechamentos suficientes para ${windows}: o histórico do ativo no sistema é menor que a janela.`;
+
 /** Notes below "Rentabilidade por período": windows longer than the history, then benchmarks without data (13.5). */
 export function periodNotes({ periods }: AssetPerformance): string[] {
-  const short = periods.filter((p) => p.unavailableReason === 'SHORT_HISTORY');
-  const notes = short.length
-    ? [
-        `Sem fechamentos suficientes para ${AND.format(short.map((p) => PERIOD_NAME[p.period]))}: ` +
-          'o histórico do ativo no sistema é menor que a janela.',
-      ]
-    : [];
+  const short = periods
+    .filter((p) => p.unavailableReason === 'SHORT_HISTORY')
+    .map((p) => PERIOD_NAME[p.period]);
   return [
-    ...notes,
+    ...(short.length ? [shortHistory(AND.format(short))] : []),
     ...new Set(periods.flatMap((p) => (p.comparison ? missingIndexes(p.comparison) : []))),
   ];
 }
@@ -519,11 +519,10 @@ export class AssetPage {
     return data?.series.length ? quotesFigure(this.name(), data) : null;
   });
   /** The window of the chips in "periods", which every answer brings whole: the cards follow a chip at once. */
-  protected readonly chosenComparison = computed(
-    () =>
-      this.performance.data()?.periods.find((p) => p.period === this.returnPeriod())?.comparison ??
-      null,
+  private readonly chosenPeriod = computed(() =>
+    this.performance.data()?.periods.find((p) => p.period === this.returnPeriod()),
   );
+  protected readonly chosenComparison = computed(() => this.chosenPeriod()?.comparison ?? null);
   /** The chart of the window that came; none without its comparison (SHORT_HISTORY, NO_QUOTE). */
   protected readonly returnChart = computed(() => {
     const data = this.performance.data();
@@ -537,12 +536,11 @@ export class AssetPage {
     return comparison ? missingIndexes(comparison) : [];
   });
   /** In place of the chart (microcopy, 13.5). */
-  protected readonly noChart = computed(() => {
-    const chosen = this.performance.data()?.periods.find((p) => p.period === this.returnPeriod());
-    return chosen?.unavailableReason === 'SHORT_HISTORY'
-      ? `Sem fechamentos suficientes para ${PERIOD_NAME[this.returnPeriod()]}: o histórico do ativo no sistema é menor que a janela.`
-      : 'Sem fechamentos deste ativo no sistema.';
-  });
+  protected readonly noChart = computed(() =>
+    this.chosenPeriod()?.unavailableReason === 'SHORT_HISTORY'
+      ? shortHistory(PERIOD_NAME[this.returnPeriod()])
+      : 'Sem fechamentos deste ativo no sistema.',
+  );
 
   protected readonly quotePeriods = QUOTE_PERIODS;
   protected readonly returnPeriods = RETURN_PERIODS;

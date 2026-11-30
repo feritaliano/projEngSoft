@@ -84,6 +84,7 @@ export function returnFigure(
   series: readonly ReturnPoint[],
   comparison: ReturnComparison,
 ): Figure {
+  const dates = series.map((p) => p.date);
   const benchmarks = BENCHMARKS.map(({ key, name }) => {
     const index = comparison[key];
     return index ? `${name} ${signed(index.value)}` : `${name} sem dado`;
@@ -92,12 +93,8 @@ export function returnFigure(
     build: (style) =>
       lineChart(
         {
-          ...dailyAxis(
-            series.map((p) => p.date),
-            period,
-            style.compact,
-          ),
-          titles: series.map((p) => formatDate(p.date)),
+          ...dailyAxis(dates, period, style.compact),
+          titles: dates.map(formatDate),
           unit: 'percent',
           series: returnLines(series, ticker),
         },
