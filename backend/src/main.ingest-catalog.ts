@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { validatedConfigModule } from './config/config.module';
 import { workerEnvSchema } from './config/env';
+import { IngestFiiSegments } from './modules/ingestion/application/ingest-fii-segments.use-case';
 import { LoadCatalog } from './modules/ingestion/application/load-catalog.use-case';
 import {
   type RejectedLine,
@@ -14,6 +15,7 @@ import { readB3File } from './modules/ingestion/infrastructure/b3-file';
 import { IngestionModule } from './modules/ingestion/ingestion.module';
 import { LoggingModule } from './shared/infrastructure/logging/logging.module';
 import { PrismaModule } from './shared/infrastructure/prisma/prisma.module';
+import { SystemClock } from './shared/infrastructure/system-clock';
 
 const USAGE =
   'Usage: npm run ingest:catalog -- --file <InstrumentsConsolidatedFile_AAAAMMDD.csv> --cotahist <COTAHIST_DDDMMAAAA.TXT>';
@@ -87,8 +89,35 @@ async function ingestCatalog(): Promise<void> {
       },
       'Catalog loaded',
     );
+    await segmentNewFiis(app.get(IngestFiiSegments), logger);
   } finally {
     await app.close();
+  }
+}
+
+/**
+ * D67: the FIIs the load added get their segment now, not at the next daily run. The catalog is already committed: a
+ * failure here is logged, the load stands, and the daily run tries again.
+ */
+async function segmentNewFiis(
+  segments: IngestFiiSegments,
+  logger: Logger,
+): Promise<void> {
+  try {
+    const outcome = await segments.afterCatalogLoad(new SystemClock().today());
+    if (outcome.status === 'SUCCEEDED') {
+      logger.log(outcome, 'FII segments updated');
+    } else {
+      logger.error(
+        outcome,
+        'FII segments not updated: the catalog load stands; the daily run of the worker tries again',
+      );
+    }
+  } catch (err) {
+    logger.error(
+      { err },
+      'FII segments not updated: the catalog load stands; the daily run of the worker tries again',
+    );
   }
 }
 

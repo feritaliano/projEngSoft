@@ -7,6 +7,7 @@ import {
   IBOV_TEXT,
   IPCA_TEXT,
 } from '../../../../test/factories/market-files.factory';
+import { cvmFiiZip } from '../../../../test/factories/cvm-fii-files.factory';
 import {
   closeOn,
   cotahistOf,
@@ -14,6 +15,7 @@ import {
   EXCERPT_CATALOG,
   FakeMarketSources,
   FakeSourceLocks,
+  InMemoryFiiSectorWriter,
   InMemoryIndexValueWriter,
   InMemoryIngestionRuns,
   InMemoryLatestCloseDate,
@@ -27,6 +29,7 @@ import {
   QUOTES_CATCH_UP_MAX_DAYS,
 } from './daily-ingestion.use-case';
 import { weekdaysBetween } from '../domain/business-days';
+import { IngestFiiSegments } from './ingest-fii-segments.use-case';
 import { IngestIndexes } from './ingest-indexes.use-case';
 import { IngestQuotes } from './ingest-quotes.use-case';
 import { IngestionRunner, type RunOutcome } from './ingestion-runner';
@@ -44,11 +47,14 @@ describe('K6 ingestion use cases (fakes, no database)', () => {
   let locks: FakeSourceLocks;
   let quotes: IngestQuotes;
   let indexes: IngestIndexes;
+  let fiiSegments: IngestFiiSegments;
   let daily: DailyIngestion;
 
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    // The summary of the FII segments (D67).
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
     sources = new FakeMarketSources();
     raw = new InMemoryRawFiles();
     runs = new InMemoryIngestionRuns();
@@ -63,11 +69,19 @@ describe('K6 ingestion use cases (fakes, no database)', () => {
       new LoadQuotes(quoteWriter),
     );
     indexes = new IngestIndexes(runner, sources, raw, indexWriter);
+    fiiSegments = new IngestFiiSegments(
+      runner,
+      sources,
+      raw,
+      new InMemoryFiiSectorWriter(),
+      runs,
+    );
     daily = new DailyIngestion(
       quotes,
       indexes,
       runs,
       new InMemoryLatestCloseDate(quoteWriter),
+      fiiSegments,
     );
     sources.answers.set(
       'cotahist:2026-11-25',
@@ -76,6 +90,10 @@ describe('K6 ingestion use cases (fakes, no database)', () => {
     sources.answers.set('ibov:2026', download('IBOV_2026.csv', IBOV_TEXT));
     sources.answers.set('sgs:CDI', download('cdi.json', CDI_TEXT, 'utf8'));
     sources.answers.set('sgs:IPCA', download('ipca.json', IPCA_TEXT, 'utf8'));
+    sources.answers.set('cvm-fii:2026', {
+      fileName: 'inf_mensal_fii_2026.zip',
+      bytes: cvmFiiZip(2026),
+    });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -429,6 +447,7 @@ describe('K6 ingestion use cases (fakes, no database)', () => {
         ['B3_IBOV', 'SUCCEEDED'],
         ['BCB_SGS_CDI', 'SUCCEEDED'],
         ['BCB_SGS_IPCA', 'SUCCEEDED'],
+        ['CVM_FII_MONTHLY', 'SUCCEEDED'],
       ]);
       expect(pending).toEqual([]);
       expect(failed).toBe(false);
@@ -748,7 +767,13 @@ describe('K6 ingestion use cases (fakes, no database)', () => {
       it('a failure to read the last close skips the catch-up as FAILED and the other sources still run', async () => {
         const latest = new InMemoryLatestCloseDate(quoteWriter);
         jest.spyOn(latest, 'get').mockRejectedValue(new Error('database down'));
-        const broken = new DailyIngestion(quotes, indexes, runs, latest);
+        const broken = new DailyIngestion(
+          quotes,
+          indexes,
+          runs,
+          latest,
+          fiiSegments,
+        );
 
         const { outcomes, pending } = await broken.run(day('2026-11-25'));
 
@@ -757,6 +782,7 @@ describe('K6 ingestion use cases (fakes, no database)', () => {
           ['B3_IBOV', 'SUCCEEDED', undefined],
           ['BCB_SGS_CDI', 'SUCCEEDED', undefined],
           ['BCB_SGS_IPCA', 'SUCCEEDED', undefined],
+          ['CVM_FII_MONTHLY', 'SUCCEEDED', undefined],
         ]);
         expect(pending).toEqual(['B3_COTAHIST']);
         expect(Logger.prototype.error).toHaveBeenCalledWith(

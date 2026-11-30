@@ -408,11 +408,13 @@ describe('Market data ingestion (integration, K6, D64)', () => {
 
     const { outcomes } = await app.get(DailyIngestion).run(day('2026-11-25'));
 
+    // No CVM file in the fakes: the FII segments (D67, test/fii-segments-ingestion.e2e-spec.ts) end NO_FILE.
     expect(outcomes.map((o) => [o.source, o.status])).toEqual([
       ['B3_COTAHIST', 'SUCCEEDED'],
       ['B3_IBOV', 'SUCCEEDED'],
       ['BCB_SGS_CDI', 'SUCCEEDED'],
       ['BCB_SGS_IPCA', 'SUCCEEDED'],
+      ['CVM_FII_MONTHLY', 'NO_FILE'],
     ]);
     // Old NO_FILE and FAILED gone; the old SUCCEEDED (idempotency key) and the recent NO_FILE stay.
     expect(

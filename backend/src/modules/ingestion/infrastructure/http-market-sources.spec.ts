@@ -34,6 +34,21 @@ describe('HttpMarketSources (D59 public sources)', () => {
     expect(Buffer.from(file!.bytes).toString()).toBe('zip bytes');
   });
 
+  it('downloads the CVM monthly report of FIIs of a year (D67), null when the year has none', async () => {
+    answer(200, 'zip bytes');
+    answer(404);
+
+    const file = await sources.cvmFiiMonthly(2026);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_2026.zip',
+      expect.objectContaining({ redirect: 'error' }),
+    );
+    expect(file?.fileName).toBe('inf_mensal_fii_2026.zip');
+    expect(Buffer.from(file!.bytes).toString()).toBe('zip bytes');
+    expect(await sources.cvmFiiMonthly(2027)).toBeNull();
+  });
+
   it('answers null for a file not published (404)', async () => {
     answer(404);
 

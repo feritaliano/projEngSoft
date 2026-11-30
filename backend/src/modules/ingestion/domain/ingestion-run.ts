@@ -10,6 +10,8 @@ export const DAILY_SOURCES = [
   'B3_IBOV',
   'BCB_SGS_CDI',
   'BCB_SGS_IPCA',
+  // After the others: the FII segments (D67) of the catalog as it stands, with no effect on quotes and indexes.
+  'CVM_FII_MONTHLY',
 ] as const;
 export type IngestionSource = (typeof DAILY_SOURCES)[number];
 
@@ -57,6 +59,12 @@ export abstract class IngestionRuns {
 
   abstract finish(runId: string, end: RunEnd): Promise<void>;
 
+  /** Bronze name of the file of the latest successful run of the source started on the day (São Paulo), or null. */
+  abstract fileLoadedOn(
+    source: IngestionSource,
+    day: LocalDate,
+  ): Promise<string | null>;
+
   /** Deletes NO_FILE and FAILED runs started before the instant; SUCCEEDED runs stay, they make files idempotent. */
   abstract purgeUnsuccessfulBefore(before: Date): Promise<number>;
 }
@@ -77,7 +85,10 @@ export interface Download {
   readonly bytes: Uint8Array;
 }
 
-/** Port: the public files of the B3 and the BCB SGS API (D59). Each returns null when the source has no data (404). */
+/**
+ * Port: the public files of the B3, the BCB SGS API (D59) and the CVM open data (D67). Each returns null when the
+ * source has no data (404).
+ */
 export abstract class MarketSources {
   /** Daily COTAHIST (ZIP); null when not published yet or when there was no trading that day. */
   abstract cotahistDaily(day: LocalDate): Promise<Download | null>;
@@ -91,6 +102,9 @@ export abstract class MarketSources {
     from: LocalDate,
     to: LocalDate,
   ): Promise<Download | null>;
+
+  /** Monthly reports of FIIs of a year (ZIP with inf_mensal_fii_geral_<year>.csv and ..._ativo_passivo_<year>.csv). */
+  abstract cvmFiiMonthly(year: number): Promise<Download | null>;
 }
 
 /** Port: the bronze zone (data/raw, arquitetura 3.1) and local files given to the commands. */
@@ -104,6 +118,9 @@ export abstract class RawFiles {
 
   abstract open(path: string): Promise<SourceFile>;
 
+  /** A file of the bronze zone by its name (SourceFile.name), or null when it is not there any more. */
+  abstract openBronze(name: string): Promise<SourceFile | null>;
+
   abstract readText(
     file: SourceFile,
     encoding: 'latin1' | 'utf8',
@@ -111,4 +128,7 @@ export abstract class RawFiles {
 
   /** Lines of a COTAHIST, from a ZIP with one file or from the TXT, read as Latin-1 without loading it whole. */
   abstract lines(file: SourceFile): AsyncIterable<string>;
+
+  /** The file `name` inside a ZIP, read as Latin-1 (the CVM CSVs). */
+  abstract zipEntryText(file: SourceFile, name: string): Promise<string>;
 }

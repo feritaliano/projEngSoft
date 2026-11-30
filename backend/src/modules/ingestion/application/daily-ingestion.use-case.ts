@@ -7,6 +7,7 @@ import {
   type IngestionSource,
   IngestionRuns,
 } from '../domain/ingestion-run';
+import { IngestFiiSegments } from './ingest-fii-segments.use-case';
 import { IngestIndexes } from './ingest-indexes.use-case';
 import { errorText, type RunOutcome } from './ingestion-runner';
 import { IngestQuotes } from './ingest-quotes.use-case';
@@ -64,8 +65,8 @@ function failedRun(source: IngestionSource, error: unknown): RunOutcome {
 /**
  * K6 (D64): the daily update of a trading day, by the same use cases as the commands, one source after the other. The
  * quotes catch up: every weekday after the last close in quotes, up to the trading day (D64c), and the indexes reach
- * back to the same first missing day. A source that fails never stops the others; the caller (the worker scheduler)
- * tries the pending ones again.
+ * back to the same first missing day. The FII segments (D67) come last, over the catalog as it stands. A source that
+ * fails never stops the others; the caller (the worker scheduler) tries the pending ones again.
  */
 @Injectable()
 export class DailyIngestion {
@@ -76,6 +77,7 @@ export class DailyIngestion {
     private readonly indexes: IngestIndexes,
     private readonly runs: IngestionRuns,
     private readonly latestClose: LatestCloseDate,
+    private readonly fiiSegments: IngestFiiSegments,
   ) {}
 
   async run(
@@ -102,8 +104,18 @@ export class DailyIngestion {
         : day;
     let quotes: QuotesCatchUp = { pending: false };
     for (const source of sources) {
-      if (source !== 'B3_COTAHIST') {
-        outcomes.push(...(await this.indexRuns(source, day, since)));
+      if (source === 'CVM_FII_MONTHLY') {
+        outcomes.push(
+          ...(await this.recorded(source, day, async () => [
+            await this.fiiSegments.daily(day),
+          ])),
+        );
+      } else if (source !== 'B3_COTAHIST') {
+        outcomes.push(
+          ...(await this.recorded(source, day, () =>
+            this.indexes.daily(source, day, since),
+          )),
+        );
       } else if ('error' in latest) {
         outcomes.push(failedRun(source, latest.error));
         quotes = { pending: true };
@@ -143,13 +155,13 @@ export class DailyIngestion {
     };
   }
 
-  private async indexRuns(
-    source: Exclude<IngestionSource, 'B3_COTAHIST'>,
+  private async recorded(
+    source: IngestionSource,
     day: LocalDate,
-    since: LocalDate,
+    runs: () => Promise<RunOutcome[]>,
   ): Promise<RunOutcome[]> {
     try {
-      return await this.indexes.daily(source, day, since);
+      return await runs();
     } catch (error) {
       // The run could not even be recorded (e.g. the database is down): reported as FAILED, tried again later.
       this.logger.error(

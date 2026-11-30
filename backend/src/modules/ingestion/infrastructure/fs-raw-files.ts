@@ -16,6 +16,8 @@ import { openZipEntry } from './zip-entry';
 
 /** Folder and file names come from the adapters; anything else is refused before touching the disk. */
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+/** Largest file read whole from a ZIP: the CVM general report of a year has about 5 MB. */
+export const MAX_ZIP_TEXT_BYTES = 100 * 1024 * 1024;
 
 function sha256Of(path: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -86,6 +88,18 @@ export class FsRawFiles extends RawFiles {
     return { path, name: basename(path), sha256: await sha256Of(path) };
   }
 
+  async openBronze(name: string): Promise<SourceFile | null> {
+    if (!name.split('/').every((part) => SAFE_NAME.test(part))) {
+      throw new Error(`Unsafe bronze path: ${name}`);
+    }
+    try {
+      return { ...(await this.open(join(this.root, name))), name };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+
   async readText(
     file: SourceFile,
     encoding: 'latin1' | 'utf8',
@@ -106,5 +120,12 @@ export class FsRawFiles extends RawFiles {
       ? await openZipEntry(file.path)
       : createReadStream(file.path);
     yield* splitLines(stream);
+  }
+
+  async zipEntryText(file: SourceFile, name: string): Promise<string> {
+    const chunks: Buffer[] = [];
+    const stream = await openZipEntry(file.path, name, MAX_ZIP_TEXT_BYTES);
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    return new TextDecoder('latin1').decode(Buffer.concat(chunks));
   }
 }

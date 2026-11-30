@@ -11,12 +11,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import {
+  CVM_GENERAL_2026,
+  cvmFiiZip,
+  zipOf,
+} from '../../../../test/factories/cvm-fii-files.factory';
+import {
   COTAHIST_DAILY_TXT,
   COTAHIST_DAILY_ZIP,
   COTAHIST_LINES,
 } from '../../../../test/factories/market-files.factory';
 import type { WorkerEnv } from '../../../config/env';
-import { FsRawFiles } from './fs-raw-files';
+import { FsRawFiles, MAX_ZIP_TEXT_BYTES } from './fs-raw-files';
 import { openZipEntry } from './zip-entry';
 
 const collect = async (lines: AsyncIterable<string>) => {
@@ -82,6 +87,19 @@ describe('FsRawFiles and openZipEntry (bronze zone, K6)', () => {
     ).rejects.toThrow();
   });
 
+  it('opens a bronze file by its name, null when it is gone, and refuses an unsafe name', async () => {
+    const saved = await raw.save('cvm-fii', 2026, {
+      fileName: 'inf_mensal_fii_2026.zip',
+      bytes: Buffer.from('zip'),
+    });
+
+    expect(await raw.openBronze(saved.name)).toEqual(saved);
+    expect(await raw.openBronze('cvm-fii/2026/missing.zip')).toBeNull();
+    await expect(raw.openBronze('cvm-fii/../../etc')).rejects.toThrow(
+      'Unsafe bronze path',
+    );
+  });
+
   it('opens a local file with its hash', async () => {
     const file = await raw.open(COTAHIST_DAILY_TXT);
 
@@ -138,6 +156,32 @@ describe('FsRawFiles and openZipEntry (bronze zone, K6)', () => {
         'utf8',
       ),
     ).rejects.toThrow(/ENOENT/);
+  });
+
+  it('reads a named file of a ZIP with several (CVM, D67) as Latin-1', async () => {
+    const path = join(root, 'inf_mensal_fii_2026.zip');
+    writeFileSync(path, cvmFiiZip(2026));
+    const file = await raw.open(path);
+
+    const text = await raw.zipEntryText(file, 'inf_mensal_fii_geral_2026.csv');
+
+    expect(text).toBe(CVM_GENERAL_2026);
+    expect(text).toContain(';Logística;');
+    await expect(raw.zipEntryText(file, 'other.csv')).rejects.toThrow(
+      'has no file other.csv',
+    );
+  });
+
+  it('refuses a ZIP file larger than it reads whole', async () => {
+    const path = join(root, 'big.zip');
+    const zip = zipOf({ 'a.csv': 'x' });
+    // The size of the entry in its directory record (46 bytes before the end record and the name).
+    zip.writeUInt32LE(MAX_ZIP_TEXT_BYTES + 1, zip.length - 22 - 5 - 46 + 24);
+    writeFileSync(path, zip);
+
+    await expect(
+      raw.zipEntryText(await raw.open(path), 'a.csv'),
+    ).rejects.toThrow(`a.csv is larger than ${MAX_ZIP_TEXT_BYTES} bytes`);
   });
 
   describe('openZipEntry (untrusted archives)', () => {
@@ -236,6 +280,26 @@ describe('FsRawFiles and openZipEntry (bronze zone, K6)', () => {
       change(bytes);
 
       await expect(openZipEntry(write(bytes))).rejects.toThrow(message);
+    });
+
+    it('fails a directory that ends before its entries do', async () => {
+      const short = Buffer.from(zip);
+      const eocd = short.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      short.writeUInt16LE(2, eocd + 10);
+
+      await expect(openZipEntry(write(short), 'missing')).rejects.toThrow(
+        'has a broken ZIP directory',
+      );
+    });
+
+    it('fails a directory larger than a source file has', async () => {
+      const huge = Buffer.from(zip);
+      const eocd = huge.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      huge.writeUInt32LE(2 * 1024 * 1024, eocd + 12);
+
+      await expect(openZipEntry(write(huge))).rejects.toThrow(
+        'has a broken ZIP directory',
+      );
     });
 
     it('reads a stored (not deflated) entry', async () => {

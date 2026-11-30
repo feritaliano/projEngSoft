@@ -11,6 +11,9 @@ const IBOV_URL =
   'https://sistemaswebb3-listados.b3.com.br/indexStatisticsProxy/IndexCall/GetDownloadPortfolioDay/';
 const SGS_URL = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.';
 const SGS_SERIES: Record<SgsIndexCode, number> = { CDI: 12, IPCA: 433 };
+/** CVM open data, monthly reports of FIIs: one ZIP per year (D67). */
+const CVM_FII_URL =
+  'https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_';
 const TIMEOUT_MS = 120_000;
 /** Largest answer read: the annual COTAHIST has about 105 MB, a daily one under 1 MB. A bigger body is refused. */
 export const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
@@ -42,7 +45,7 @@ export async function readCapped(
 }
 
 /**
- * The public sources of D59 over HTTPS (no aggregator, no real-time quote). 404 means the source has no data (file not
+ * The public sources of D59 and D67 over HTTPS (no aggregator, no real-time quote). 404 means the source has no data (file not
  * published yet, day without trading, period without values); any other non-2xx status or a network error throws, and
  * the run ends as FAILED.
  */
@@ -88,6 +91,12 @@ export class HttpMarketSources extends MarketSources {
         bytes,
       }
     );
+  }
+
+  async cvmFiiMonthly(year: number): Promise<Download | null> {
+    const fileName = `inf_mensal_fii_${year}.zip`;
+    const bytes = await this.get(`${CVM_FII_URL}${year}.zip`);
+    return bytes && { fileName, bytes };
   }
 
   private async get(url: string): Promise<Uint8Array | null> {
