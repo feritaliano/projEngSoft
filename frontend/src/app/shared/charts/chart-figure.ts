@@ -125,57 +125,59 @@ class ChartLoad {
       </div>
     }
     <ng-content />
-    <button
-      type="button"
-      class="min-h-11 self-start rounded-sm text-label-md text-link hover:underline md:min-h-6"
-      [attr.aria-expanded]="open()"
-      [attr.aria-controls]="tableId"
-      (click)="open.set(!open())"
-    >
-      {{ open() ? 'Ocultar tabela de dados' : 'Ver tabela de dados' }}
-    </button>
-    <!-- The table scrolls sideways inside the card on a phone: the region takes the focus so the keyboard can scroll
-         it (WCAG 2.1.1, axe scrollable-region-focusable), named by the caption of the table. -->
-    <div
-      [id]="tableId"
-      [hidden]="!open()"
-      role="region"
-      [attr.aria-label]="open() ? table().caption : null"
-      [attr.tabindex]="open() ? 0 : null"
-      class="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-    >
-      @if (open()) {
-        <table class="w-full tabular-nums">
-          <caption class="pb-2 text-left text-label-sm text-secondary">
-            {{
-              table().caption
-            }}
-          </caption>
-          <thead class="bg-subtle text-label-sm text-secondary">
-            <tr>
-              @for (column of table().columns; track $index) {
-                <th scope="col" class="px-3 py-2" [class]="$first ? 'text-left' : 'text-right'">
-                  {{ column }}
-                </th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of table().rows; track $index) {
-              <tr class="border-t border-default text-numeric-md text-primary">
-                @for (cell of row; track $index) {
-                  @if ($first) {
-                    <th scope="row" class="px-3 py-2 text-left font-normal">{{ cell }}</th>
-                  } @else {
-                    <td class="whitespace-nowrap px-3 py-2 text-right">{{ cell }}</td>
-                  }
+    @if (table(); as data) {
+      <button
+        type="button"
+        class="min-h-11 self-start rounded-sm text-label-md text-link hover:underline md:min-h-6"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="tableId"
+        (click)="open.set(!open())"
+      >
+        {{ open() ? 'Ocultar tabela de dados' : 'Ver tabela de dados' }}
+      </button>
+      <!-- The table scrolls sideways inside the card on a phone: the region takes the focus so the keyboard can scroll
+           it (WCAG 2.1.1, axe scrollable-region-focusable), named by the caption of the table. -->
+      <div
+        [id]="tableId"
+        [hidden]="!open()"
+        role="region"
+        [attr.aria-label]="open() ? data.caption : null"
+        [attr.tabindex]="open() ? 0 : null"
+        class="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        @if (open()) {
+          <table class="w-full tabular-nums">
+            <caption class="pb-2 text-left text-label-sm text-secondary">
+              {{
+                data.caption
+              }}
+            </caption>
+            <thead class="bg-subtle text-label-sm text-secondary">
+              <tr>
+                @for (column of data.columns; track $index) {
+                  <th scope="col" class="px-3 py-2" [class]="$first ? 'text-left' : 'text-right'">
+                    {{ column }}
+                  </th>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
-      }
-    </div>
+            </thead>
+            <tbody>
+              @for (row of data.rows; track $index) {
+                <tr class="border-t border-default text-numeric-md text-primary">
+                  @for (cell of row; track $index) {
+                    @if ($first) {
+                      <th scope="row" class="px-3 py-2 text-left font-normal">{{ cell }}</th>
+                    } @else {
+                      <td class="whitespace-nowrap px-3 py-2 text-right">{{ cell }}</td>
+                    }
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    }
   `,
 })
 export class ChartFigure {
@@ -187,7 +189,8 @@ export class ChartFigure {
   /** aria-label of the role="img" (microcopy, 13.6). */
   readonly summary = input.required<string>();
   readonly legend = input.required<LegendItem[]>();
-  readonly table = input.required<DataTable>();
+  /** The points in a table behind "Ver tabela de dados"; null when the page has its own table (13.6, C3). */
+  readonly table = input.required<DataTable | null>();
 
   protected readonly open = signal(false);
   protected readonly tableId = `chart-table-${nextId++}`;

@@ -22,7 +22,7 @@ class Host {
     { label: 'Patrimônio', swatch: 'h-0.5 bg-chart-1' },
     { label: 'Valor aplicado', swatch: 'border-t-2 border-dashed border-chart-2' },
   ];
-  readonly table: DataTable = {
+  table: DataTable | null = {
     caption: 'Patrimônio no fechamento de cada mês',
     columns: ['Mês', 'Patrimônio'],
     rows: [['out/2026', 'R$ 16.743,50']],
@@ -75,6 +75,17 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     toggle.click();
     await fixture.whenStable();
     expect(element.querySelector('table')).toBeNull();
+  });
+
+  it('has no "Ver tabela de dados" when the page has the table of its own (C3; microcopy, 13.6)', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.table = null;
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('[role="img"]')).not.toBeNull();
+    expect(element.querySelector('button')).toBeNull();
+    expect(element.querySelector('[role="region"]')).toBeNull();
   });
 
   it('a chunk of ECharts that fails to load becomes a message; a network failure is not reported (U7a)', async () => {

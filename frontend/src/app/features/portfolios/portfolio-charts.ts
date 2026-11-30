@@ -6,7 +6,7 @@ import {
   ReturnPoint,
 } from '../../api/models';
 import { ChartStyle, DataTable, LegendItem } from '../../shared/charts/chart-figure';
-import { lineChart } from '../../shared/charts/line.chart';
+import { LineSeries, lineChart } from '../../shared/charts/line.chart';
 import {
   formatDate,
   formatMoney,
@@ -20,7 +20,8 @@ export interface Figure {
   build: (style: ChartStyle) => EChartsCoreOption;
   summary: string;
   legend: LegendItem[];
-  table: DataTable;
+  /** Null when the page has a table of its own (C3). */
+  table: DataTable | null;
 }
 
 /** Patrimônio × Valor aplicado at the end of each month (B11; handoff, table of series; microcopy, 13.6). */
@@ -79,7 +80,9 @@ export const INDEXES = [
   { key: 'ipca', name: 'IPCA', color: 4, swatch: 'border-t-2 border-dashed border-chart-4' },
 ] as const;
 
-const signed = (value: string | null) => (value === null ? '—' : formatSignedPercent(value).text);
+/** A return as on screen, "—" without value. */
+export const signed = (value: string | null) =>
+  value === null ? '—' : formatSignedPercent(value).text;
 
 /** "{índice} sem dado publicado para todo o período." for each index null in the comparison (microcopy, 13.5). */
 export const missingIndexes = (comparison: ReturnComparison): string[] =>
@@ -87,14 +90,36 @@ export const missingIndexes = (comparison: ReturnComparison): string[] =>
     ({ name }) => `${name} sem dado publicado para todo o período.`,
   );
 
+/**
+ * The return of `name` (the portfolio or the asset, chart/1) next to CDI, Ibovespa and IPCA, each labeled at its end
+ * with its last value (B10, C3; handoff, table of series).
+ */
+export function returnLines(series: readonly ReturnPoint[], name: string): LineSeries[] {
+  const endLabel = (label: string, key: keyof ReturnPoint) => {
+    const value = [...series].reverse().find((p) => p[key] !== null)?.[key] ?? null;
+    return value === null ? undefined : `${label} ${formatPercent(value)}`;
+  };
+  return [
+    {
+      name,
+      color: 1,
+      values: series.map((p) => p.value),
+      shown: series.map((p) => signed(p.value)),
+      endLabel: endLabel(name, 'value'),
+    },
+    ...INDEXES.map(({ key, name, color }) => ({
+      name,
+      color,
+      values: series.map((p) => p[key]),
+      shown: series.map((p) => signed(p[key])),
+      dashed: key === 'ipca',
+      endLabel: endLabel(name, key),
+    })),
+  ];
+}
+
 /** Carteira × CDI × Ibovespa × IPCA since the first operation (B10; handoff, table of series; microcopy, 13.6). */
 export function performanceFigure({ total, series }: PortfolioPerformance): Figure {
-  const last = (key: keyof ReturnPoint) =>
-    [...series].reverse().find((p) => p[key] !== null)?.[key] ?? null;
-  const endLabel = (name: string, key: keyof ReturnPoint) => {
-    const value = last(key);
-    return value === null ? undefined : `${name} ${formatPercent(value)}`;
-  };
   const resume = total
     ? `Rentabilidade acumulada de ${formatDate(total.from)} a ${formatDate(total.to)}: ` +
       [
@@ -113,23 +138,7 @@ export function performanceFigure({ total, series }: PortfolioPerformance): Figu
           labels: series.map((p) => formatMonth(p.date, false)),
           titles: series.map((p) => formatDate(p.date)),
           unit: 'percent',
-          series: [
-            {
-              name: 'Carteira',
-              color: 1,
-              values: series.map((p) => p.value),
-              shown: series.map((p) => signed(p.value)),
-              endLabel: endLabel('Carteira', 'value'),
-            },
-            ...INDEXES.map(({ key, name, color }) => ({
-              name,
-              color,
-              values: series.map((p) => p[key]),
-              shown: series.map((p) => signed(p[key])),
-              dashed: key === 'ipca',
-              endLabel: endLabel(name, key),
-            })),
-          ],
+          series: returnLines(series, 'Carteira'),
         },
         style,
       ),

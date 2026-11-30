@@ -1,5 +1,5 @@
 import { ASSET_TYPE as API_ASSET_TYPES } from '../../api/models/asset-type-array';
-import { CHIP_ORDER, assetName } from './asset-type';
+import { CHIP_ORDER, assetName, hasAssetPage } from './asset-type';
 
 describe('asset classes (D45, D55)', () => {
   // A class missing here would hide its chip in the History.
@@ -12,5 +12,9 @@ describe('asset classes (D45, D55)', () => {
     expect(assetName({ ticker: null, displayName: 'Tesouro IPCA+ 2035' })).toBe(
       'Tesouro IPCA+ 2035',
     );
+  });
+
+  it('opens the asset page for stocks, FIIs, ETFs and BDRs only: fixed income and crypto wait for S11', () => {
+    expect(API_ASSET_TYPES.filter(hasAssetPage)).toEqual(['STOCK', 'FII', 'ETF', 'BDR']);
   });
 });
