@@ -55,7 +55,7 @@ const comparison = (value: string, from: string, ipca: DerivedValue | null = IPC
   ibov: IBOV,
   ipca,
 });
-// The seed has closes since 02/01/2025: 24 months and 5 years are longer than the history (SHORT_HISTORY).
+// Like the seed (closes since 02/01/2025): 24 months and 5 years are longer than the history (SHORT_HISTORY).
 const PERFORMANCE: AssetPerformance = {
   period: 'P1Y',
   marketData: MARKET,
@@ -170,9 +170,15 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
     expect(day.className).toContain('text-positive');
     expect(button(element, 'Como foi calculado: Variação no dia')).toBeDefined();
     expect(element.textContent).toContain('Fechamento de 29/10/2026 · B3');
-    // No C4, C8, dividends nor download of the series (D64b, D59b).
+    // No C4 (Indicadores), C8 (Imóveis), dividends nor download or export of the series (D64b, D59b).
     expect(element.querySelector('a[download]')).toBeNull();
-    expect(element.textContent).not.toMatch(/Indicadores|Dividendos|Na sua carteira|em breve/);
+    const controls = [...element.querySelectorAll('a, button')].map(
+      (c) => c.getAttribute('aria-label') ?? text(c),
+    );
+    expect(controls.filter((name) => /baixar|exportar|download|csv|xlsx/i.test(name))).toEqual([]);
+    expect(element.textContent).not.toMatch(
+      /Indicadores|Imóveis|Dividendos|Na sua carteira|em breve/,
+    );
   });
 
   it('shows "—" for the change of the first trading day, without ⓘ', async () => {
@@ -387,6 +393,52 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
     await stable();
     expect(text(element.querySelector('h1'))).toBe('PETR4');
     expect(document.activeElement?.tagName).toBe('H1');
+  });
+
+  it('only the Rentabilidade failing: its block shows the error, no cards nor table, the retry calls only it', async () => {
+    const element = await open(PETR4, QUOTES, 500);
+    const returns = block(element, 'Rentabilidade acumulada em 12 meses');
+
+    expect(text(returns.querySelector('[role="alert"]'))).toBe(
+      'Não conseguimos calcular a rentabilidade O resto da página continua disponível. Tentar de novo',
+    );
+    expect(element.querySelector('h1')).not.toBeNull();
+    expect(element.querySelector('dl')).toBeNull();
+    expect(element.querySelector('section[aria-labelledby="periods-title"]')).toBeNull();
+    expect(handleError).not.toHaveBeenCalled();
+
+    button(returns, 'Tentar de novo').click();
+    reply('performance', PERFORMANCE, 'P1Y');
+    await stable();
+    expect(returns.querySelector('[role="alert"]')).toBeNull();
+    expect(element.querySelector('section[aria-labelledby="periods-title"]')).not.toBeNull();
+  });
+
+  it('a period that fails after the first load is the error of its block only, even both (handoff, S1+)', async () => {
+    const element = await open();
+    button(group(element, 'Período da cotação'), '6M').click();
+    reply('quotes', 500, 'P6M');
+    button(group(element, 'Período da rentabilidade'), '24 meses').click();
+    reply('performance', 500, 'P2Y');
+    await stable();
+
+    // The page stays: header, both block errors, and the cards and table that `periods` already brought.
+    expect(text(element.querySelector('h1'))).toBe('PETR4');
+    expect(block(element, 'Cotação').querySelector('[role="alert"]')).not.toBeNull();
+    const returns = block(element, 'Rentabilidade acumulada em 24 meses');
+    expect(returns.querySelector('[role="alert"]')).not.toBeNull();
+    expect(text(element.querySelector('dl > div dt'))).toBe('PETR4 em 24 meses');
+    expect(element.querySelector('section[aria-labelledby="periods-title"]')).not.toBeNull();
+
+    button(returns, 'Tentar de novo').click();
+    reply('performance', { ...PERFORMANCE, period: 'P2Y', series: [] }, 'P2Y');
+    await stable();
+    expect(returns.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('reports a market answer the front did not expect (4xx), a bug of the front', async () => {
+    await open(PETR4, 400, PERFORMANCE);
+    expect(handleError).toHaveBeenCalledTimes(1);
   });
 
   it('shows the error of the screen when the asset fails (5xx), without reporting it', async () => {

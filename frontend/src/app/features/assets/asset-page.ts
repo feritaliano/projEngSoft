@@ -38,7 +38,7 @@ import { AssetsService } from './assets.service';
 import { LAUNCH_FAILED, operationLauncher } from './operation-launcher';
 import { PortfolioPicker } from './portfolio-picker';
 
-/** Periods of the Cotação (C2) and the chips of the Rentabilidade (C3), default 1A / 12 meses (handoff, frame 8). */
+/** Periods of the Cotação (C2), default 1A (handoff, frame 8). */
 const QUOTE_PERIODS: { period: MarketPeriod; label: string }[] = [
   { period: 'P1M', label: '1M' },
   { period: 'P6M', label: '6M' },
@@ -47,6 +47,7 @@ const QUOTE_PERIODS: { period: MarketPeriod; label: string }[] = [
   { period: 'P5Y', label: '5A' },
   { period: 'MAX', label: 'Máx' },
 ];
+/** Chips of the Rentabilidade (C3), default 12 meses: every window but MAX, as in `periods` (handoff, frame 8). */
 const RETURN_PERIODS: MarketPeriod[] = ['P1M', 'P6M', 'P1Y', 'P2Y', 'P5Y'];
 /** Source line of each benchmark card (frame 8). */
 const BENCHMARK_SOURCE = {
@@ -58,6 +59,11 @@ const BENCHMARK_SOURCE = {
 /** "24 meses e 5 anos" (microcopy, 13.5: joined by comma and "e"). */
 const AND = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
+/**
+ * An asset of the catalog without any close, in the Cotação and the Rentabilidade. shortcut: not in
+ * claude/microcopy.md; ask the UX for one.
+ */
+const NO_CLOSES = 'Sem fechamentos deste ativo no sistema.';
 /** Windows longer than the history of the asset (microcopy, 13.5). */
 const shortHistory = (windows: string) =>
   `Sem fechamentos suficientes para ${windows}: o histórico do ativo no sistema é menor que a janela.`;
@@ -76,9 +82,9 @@ export function periodNotes({ periods }: AssetPerformance): string[] {
 /**
  * Frame 8, asset page only with C2 and C3 (D64): header with the last close, the change of the day and the date and
  * source of the close; Cotação with its periods; Rentabilidade against Ibovespa, CDI and IPCA by window. Stocks, FIIs,
- * ETFs and BDRs only: fixed income and crypto answer the 404 of the shell until S11. Each market block has its own
- * call, loading and error (handoff, "Estados do S1+"); both failing is the error of the screen. No C4, C8, dividends
- * nor download of the series (D59b).
+ * ETFs and BDRs only: fixed income and crypto show the 404 page until S11. Each market block has its own call,
+ * loading and error (handoff, "Estados do S1+"); both failing before any data is the error of the screen. No C4, C8,
+ * dividends nor download of the series (D59b).
  */
 @Component({
   selector: 'app-asset-page',
@@ -235,14 +241,8 @@ export function periodNotes({ periods }: AssetPerformance): string[] {
                     </p>
                   </app-chart-figure>
                 } @else {
-                  <!-- shortcut: text for an asset of the catalog without any close is not in claude/microcopy.md yet;
-                       UX to confirm it. -->
                   <p class="text-body-sm text-secondary">
-                    {{
-                      quotes.data()?.marketData?.closeDate
-                        ? 'Sem fechamentos deste ativo no sistema.'
-                        : closeLine(null)
-                    }}
+                    {{ quotes.data()?.marketData?.closeDate ? noCloses : closeLine(null) }}
                   </p>
                 }
               </app-market-block>
@@ -508,11 +508,16 @@ export class AssetPage {
   protected readonly launcher = operationLauncher();
   protected readonly launchFailed = LAUNCH_FAILED;
 
-  /** Both market calls failing is the error of the screen (handoff, "Estados do S1+"). */
+  /**
+   * Both market calls failing on the first load is the error of the screen (handoff, "Estados do S1+"); once a block
+   * has data, a period that fails later is the error of that block only.
+   */
   protected readonly screen = computed(() =>
     this.status() === 'ready' &&
     this.quotes.status() === 'error' &&
-    this.performance.status() === 'error'
+    this.performance.status() === 'error' &&
+    !this.quotes.data() &&
+    !this.performance.data()
       ? 'error'
       : this.status(),
   );
@@ -541,13 +546,14 @@ export class AssetPage {
     const comparison = this.chosenComparison();
     return comparison ? missingIndexes(comparison) : [];
   });
-  /** In place of the chart (microcopy, 13.5). */
+  /** In place of the chart: the window longer than the history (13.5), else no close at all (NO_CLOSES). */
   protected readonly noChart = computed(() =>
     this.chosenPeriod()?.unavailableReason === 'SHORT_HISTORY'
       ? shortHistory(PERIOD_NAME[this.returnPeriod()])
-      : 'Sem fechamentos deste ativo no sistema.',
+      : NO_CLOSES,
   );
 
+  protected readonly noCloses = NO_CLOSES;
   protected readonly quotePeriods = QUOTE_PERIODS;
   protected readonly returnPeriods = RETURN_PERIODS;
   protected readonly periodName = PERIOD_NAME;
@@ -592,9 +598,9 @@ export class AssetPage {
   }
 
   protected retry(): void {
+    this.focusTitleOnLoad = true;
     this.load();
     this.focus('#asset-loading');
-    this.focusTitleOnLoad = true;
   }
 
   /** The asset first (name and class for the header; 404 for an unknown ticker), then the two market blocks. */
@@ -609,6 +615,7 @@ export class AssetPage {
         clearTimeout(this.timer);
         // Fixed income and crypto have no page until S11 (D55): the same 404 as an unknown ticker.
         if (!hasAssetPage(asset.assetType)) {
+          this.focusTitleOnLoad = false;
           this.status.set('not-found');
           return;
         }
