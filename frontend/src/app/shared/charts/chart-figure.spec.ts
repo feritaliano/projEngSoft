@@ -66,6 +66,11 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     expect(text(element.querySelector('caption'))).toBe('Patrimônio no fechamento de cada mês');
     expect(element.querySelector('tbody th[scope="row"]')?.textContent?.trim()).toBe('out/2026');
     expect(text(element.querySelector('tbody td'))).toBe('R$ 16.743,50');
+    // It scrolls sideways on a phone: a named region the keyboard can focus (axe scrollable-region-focusable).
+    const region = element.querySelector(`#${toggle.getAttribute('aria-controls')}`)!;
+    expect(region.getAttribute('role')).toBe('region');
+    expect(region.getAttribute('aria-label')).toBe('Patrimônio no fechamento de cada mês');
+    expect(region.getAttribute('tabindex')).toBe('0');
 
     toggle.click();
     await fixture.whenStable();

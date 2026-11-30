@@ -97,7 +97,7 @@ class ChartLoad {
     { provide: NGX_ECHARTS_CONFIG, useFactory: () => ({ echarts: inject(ChartLoad).load }) },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-col gap-3' },
+  host: { class: 'flex min-w-0 flex-col gap-3' },
   template: `
     <ul class="flex flex-wrap gap-x-4 gap-y-1 text-caption text-secondary" aria-hidden="true">
       @for (item of legend(); track item.label) {
@@ -134,7 +134,16 @@ class ChartLoad {
     >
       {{ open() ? 'Ocultar tabela de dados' : 'Ver tabela de dados' }}
     </button>
-    <div [id]="tableId" [hidden]="!open()" class="overflow-x-auto">
+    <!-- The table scrolls sideways inside the card on a phone: the region takes the focus so the keyboard can scroll
+         it (WCAG 2.1.1, axe scrollable-region-focusable), named by the caption of the table. -->
+    <div
+      [id]="tableId"
+      [hidden]="!open()"
+      role="region"
+      [attr.aria-label]="open() ? table().caption : null"
+      [attr.tabindex]="open() ? 0 : null"
+      class="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
       @if (open()) {
         <table class="w-full tabular-nums">
           <caption class="pb-2 text-left text-label-sm text-secondary">

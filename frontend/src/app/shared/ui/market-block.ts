@@ -76,7 +76,10 @@ export function remote<T>(source: () => Observable<T>): Remote<T> {
   selector: 'app-market-block',
   imports: [Button],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-col gap-4 rounded-lg border border-default bg-surface p-4 md:p-5' },
+  // min-w-0: as a grid or flex item the block would grow to the width of an open data table; it scrolls inside instead.
+  host: {
+    class: 'flex min-w-0 flex-col gap-4 rounded-lg border border-default bg-surface p-4 md:p-5',
+  },
   template: `
     <div class="flex flex-col gap-3 md:flex-row md:items-start">
       <div class="flex flex-1 flex-col gap-1" aria-live="polite">
