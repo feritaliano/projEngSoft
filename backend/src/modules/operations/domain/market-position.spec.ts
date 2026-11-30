@@ -520,6 +520,61 @@ describe('marketTotals (B8)', () => {
     expect(totals.unrealizedProfit.value).toBe('0');
     expect(totals.unrealizedProfitPercent).toBeNull();
   });
+
+  it('adds the realized profit to the unrealized one in the total profit (D68)', () => {
+    const { lines, equity } = valued([
+      {
+        asset: PETR4,
+        items: [buy('2026-01-05', '100', '30'), sell('2026-03-05', '40', '35')],
+        closes: [['2026-11-12', '33']],
+      },
+      {
+        asset: asset('VALE3'),
+        items: [buy('2026-01-05', '10', '50'), sell('2026-02-05', '10', '45')],
+        closes: [['2026-11-12', '60']],
+      },
+    ]);
+    const totals = marketTotals(portfolioTotals(lines, AS_OF), equity, AS_OF);
+
+    // Unrealized 60 × (33 − 30) = 180; realized 40 × 5 − 10 × 5 = 150.
+    expect(totals.totalProfit).toMatchObject({
+      value: '330',
+      formulaCode: 'PORTFOLIO_TOTAL_PROFIT',
+      asOf: '2026-11-28',
+    });
+    expect(
+      totals.totalProfit.inputs.map((input) => [
+        input.name,
+        input.source,
+        input.value,
+        linked(input).derived?.formulaCode,
+      ]),
+    ).toEqual([
+      ['unrealizedProfit', 'DERIVED', '180', 'PORTFOLIO_UNREALIZED_PROFIT'],
+      ['realizedProfit', 'DERIVED', '150', 'PORTFOLIO_REALIZED_PROFIT'],
+    ]);
+  });
+
+  it('equals the realized profit without any quote: positions at cost (D68, D55)', () => {
+    const { lines, equity } = valued(
+      [
+        {
+          asset: asset('BTC', 'CRYPTO'),
+          items: [
+            buy('2026-07-29', '0.02', '300000'),
+            sell('2026-08-29', '0.01', '320000'),
+          ],
+          closes: [],
+        },
+      ],
+      null,
+    );
+    const totals = marketTotals(portfolioTotals(lines, AS_OF), equity, AS_OF);
+
+    expect(totals.unrealizedProfit.value).toBe('0');
+    expect(totals.realizedProfit.value).toBe('200');
+    expect(totals.totalProfit.value).toBe('200');
+  });
 });
 
 describe('marketAllocation (B9)', () => {

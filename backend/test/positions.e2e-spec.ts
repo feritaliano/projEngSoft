@@ -52,6 +52,8 @@ interface SummaryBody {
   totalCost: DerivedValueBody;
   realizedProfit: DerivedValueBody;
   assetCount: number;
+  unrealizedProfit: DerivedValueBody;
+  totalProfit: DerivedValueBody;
 }
 
 const toCents = (value: string) => Money.of(value).toFixed(2);
@@ -158,6 +160,33 @@ describe('Positions and summary (E2E, B6, B7, D41, D55, RN05–RN12)', () => {
     ]);
   });
 
+  it('gives the total profit equal to the realized profit without any quote: open position at cost (D68, D55)', async () => {
+    await enter(petr4('BUY', '2026-01-05', '100', '29.95', '5.00'));
+    await enter(petr4('SELL', '2026-06-02', '50', '38.00', '4.90'));
+
+    const { unrealizedProfit, realizedProfit, totalProfit } = await summary();
+
+    expect(unrealizedProfit.value).toBe('0');
+    expect(totalProfit).toMatchObject({
+      value: '395.1',
+      formulaCode: 'PORTFOLIO_TOTAL_PROFIT',
+    });
+    expect(totalProfit.inputs).toEqual([
+      expect.objectContaining({
+        name: 'unrealizedProfit',
+        value: '0',
+        source: 'DERIVED',
+        derived: unrealizedProfit,
+      }),
+      expect.objectContaining({
+        name: 'realizedProfit',
+        value: '395.1',
+        source: 'DERIVED',
+        derived: realizedProfit,
+      }),
+    ]);
+  });
+
   it('shows a fully sold asset as CLOSED with its realized profit and no PM nor cost (D41, RN08)', async () => {
     await enter(petr4('BUY', '2026-01-05', '40', '36.00', '4.90'));
     await enter(petr4('SELL', '2026-02-10', '40', '46.55', '4.30'));
@@ -193,6 +222,7 @@ describe('Positions and summary (E2E, B6, B7, D41, D55, RN05–RN12)', () => {
       equity: expect.objectContaining({ value: '0', inputs: [] }) as unknown,
       unrealizedProfit: expect.objectContaining({ value: '0' }) as unknown,
       unrealizedProfitPercent: null,
+      totalProfit: expect.objectContaining({ value: '0' }) as unknown,
       marketData: { source: 'B3_COTAHIST', closeDate: null },
     });
   });

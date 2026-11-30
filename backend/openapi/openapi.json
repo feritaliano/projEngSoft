@@ -2553,6 +2553,7 @@
           "PORTFOLIO_EQUITY",
           "PORTFOLIO_UNREALIZED_PROFIT",
           "PORTFOLIO_UNREALIZED_PROFIT_PERCENT",
+          "PORTFOLIO_TOTAL_PROFIT",
           "ALLOCATION_VALUE",
           "ALLOCATION_PERCENT",
           "TWR",
@@ -3261,6 +3262,14 @@
             "nullable": true,
             "description": "PORTFOLIO_UNREALIZED_PROFIT_PERCENT: unrealized profit ÷ total cost × 100; null without open positions. In % as a decimal string (\"9.84\" = 9,84%), full precision (RN11). S1+ (D64).",
             "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DerivedValue"
+              }
+            ]
+          },
+          "totalProfit": {
+            "description": "PORTFOLIO_TOTAL_PROFIT (\"Lucro total\", D68): unrealized profit + realized profit; inputs `unrealizedProfit` (PORTFOLIO_UNREALIZED_PROFIT) and `realizedProfit` (PORTFOLIO_REALIZED_PROFIT), both DERIVED. Without quotes the positions go at cost, so it equals the realized profit. No income until S6.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/DerivedValue"

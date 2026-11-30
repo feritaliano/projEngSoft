@@ -173,6 +173,8 @@ describe('Portfolio with market data over the seed (E2E, K7: B8–B11, D64)', ()
       equity: DerivedValueBody;
       unrealizedProfit: DerivedValueBody;
       unrealizedProfitPercent: DerivedValueBody;
+      realizedProfit: DerivedValueBody;
+      totalProfit: DerivedValueBody;
       marketData: unknown;
     }>(`/portfolios/${LONGO_PRAZO}/summary`, demo);
 
@@ -182,6 +184,18 @@ describe('Portfolio with market data over the seed (E2E, K7: B8–B11, D64)', ()
     expect(summary.unrealizedProfitPercent.formulaCode).toBe(
       'PORTFOLIO_UNREALIZED_PROFIT_PERCENT',
     );
+    expect(summary.totalProfit.formulaCode).toBe('PORTFOLIO_TOTAL_PROFIT');
+    expect(summary.totalProfit.value).toBe(
+      new Decimal(summary.unrealizedProfit.value)
+        .plus(summary.realizedProfit.value)
+        .toFixed(),
+    );
+    expect(
+      summary.totalProfit.inputs.map((input) => [input.name, input.value]),
+    ).toEqual([
+      ['unrealizedProfit', summary.unrealizedProfit.value],
+      ['realizedProfit', summary.realizedProfit.value],
+    ]);
     expect(summary.marketData).toEqual(MARKET_DATA);
   });
 

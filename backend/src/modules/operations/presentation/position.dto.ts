@@ -289,6 +289,13 @@ export class PortfolioSummaryDto {
   })
   unrealizedProfitPercent?: DerivedValueDto | null;
 
+  @ApiPropertyOptional({
+    type: DerivedValueDto,
+    description:
+      'PORTFOLIO_TOTAL_PROFIT ("Lucro total", D68): unrealized profit + realized profit; inputs `unrealizedProfit` (PORTFOLIO_UNREALIZED_PROFIT) and `realizedProfit` (PORTFOLIO_REALIZED_PROFIT), both DERIVED. Without quotes the positions go at cost, so it equals the realized profit. No income until S6.',
+  })
+  totalProfit?: DerivedValueDto;
+
   @ApiPropertyOptional({ type: MarketDataDto, description: S1_PLUS })
   marketData?: MarketDataDto;
 }
