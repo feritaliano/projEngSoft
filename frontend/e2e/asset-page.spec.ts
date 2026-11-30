@@ -104,7 +104,7 @@ test('the catalog opens the page of PETR4: last close, change of the day, Cotaç
     page
       .getByRole('term')
       // A RegExp sees the raw text: the template leaves a space at both ends of the dt.
-      .filter({ hasText: new RegExp(`^\s*${label}\s*$`) })
+      .filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) })
       .locator('xpath=..');
   await expect(card('PETR4 em 12 meses')).toContainText(seq(cell(year.value)));
   await expect(card('Ibovespa em 12 meses')).toContainText(seq(cell(year.ibov)));
