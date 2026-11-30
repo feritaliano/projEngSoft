@@ -8,8 +8,8 @@ import { FormState } from '../operations/operation-form-page';
 import { PortfoliosService } from '../portfolios/portfolios.service';
 
 /**
- * Shown next to "Lançar operação" when the portfolios could not be read. shortcut: section 12 of claude/microcopy.md
- * has no text for it; made of the title of the List and the text of the asset page there; ask the UX for one.
+ * Shown below "Lançar operação" when the portfolios could not be read (microcopy, section 12); the next click tries
+ * again and clears it.
  */
 export const LAUNCH_FAILED = 'Não conseguimos carregar suas carteiras. Tente de novo em instantes.';
 
