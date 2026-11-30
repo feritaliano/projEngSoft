@@ -85,8 +85,8 @@ class ChartLoad {
 /**
  * A chart of the S1+ with its accessible alternative (handoff, "Gráficos (ngx-echarts) e alternativa acessível"):
  * legend in text (aria-hidden: the summary and the table say it), the drawing hidden from screen readers inside a
- * role="img" with the summary, the source note (projected) and the button "Ver tabela de dados" with the same points
- * in a table. The option is rebuilt when the theme changes or the width crosses 768 px, so the colors follow the
+ * role="img" with the summary, the source note (projected) and, unless the page has a table of its own (C3), the
+ * button "Ver tabela de dados" with the same points in a table. The option is rebuilt when the theme changes or the width crosses 768 px, so the colors follow the
  * tokens of the theme.
  */
 @Component({
@@ -108,9 +108,12 @@ class ChartLoad {
       }
     </ul>
     @if (chart.failed()) {
-      <!-- shortcut: text not in claude/microcopy.md yet; UX-2 to confirm it in section 12. -->
+      <!-- shortcut: section 12 of claude/microcopy.md has no text for a chart that fails to draw; ask the UX for one. -->
       <p role="alert" class="text-body-sm text-secondary">
-        Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”.
+        Não conseguimos desenhar o gráfico.
+        @if (table()) {
+          Os mesmos dados estão em “Ver tabela de dados”.
+        }
       </p>
     } @else {
       <div role="img" [attr.aria-label]="summary()">

@@ -107,6 +107,23 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     expect(handleError).not.toHaveBeenCalled();
   });
 
+  it('without a table of its own, the failure does not point to "Ver tabela de dados" (C3)', async () => {
+    TestBed.overrideProvider(ECHARTS_LOADER, {
+      useValue: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
+    });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.table = null;
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(text(element.querySelector('[role="alert"]'))).toBe(
+      'Não conseguimos desenhar o gráfico.',
+    );
+    expect(element.querySelector('button')).toBeNull();
+  });
+
   it('reports a failure of the chunk that is not the network (a bug of the front)', async () => {
     const handleError = vi.fn();
     TestBed.overrideProvider(ECHARTS_LOADER, {
