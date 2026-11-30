@@ -463,6 +463,18 @@ describe('AssetPage (frame 8: C2 and C3, D64)', () => {
       state: { asset: PETR4 },
     });
   });
+
+  it('"Lançar operação" says next to the button that the portfolios could not be read (U7a)', async () => {
+    const element = await open();
+    button(element, 'Lançar operação').click();
+    http.expectOne(`${API}/api/v1/portfolios`).flush(null, { status: 500, statusText: 'Error' });
+    await stable();
+
+    expect(text(element.querySelector('[role="alert"]'))).toBe(
+      'Não conseguimos carregar suas carteiras. Tente de novo em instantes.',
+    );
+    expect(element.querySelector('h1')).not.toBeNull();
+  });
 });
 
 describe('periodNotes (microcopy, 13.5)', () => {

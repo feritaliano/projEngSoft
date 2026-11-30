@@ -328,6 +328,22 @@ describe('AssetsPage (frame 7, C1)', () => {
       expect(element.querySelector('app-portfolio-picker')).toBeNull();
     });
 
+    it('says next to the results that the portfolios could not be read (U7a)', async () => {
+      await open();
+      element
+        .querySelector<HTMLButtonElement>('table button[aria-label="Lançar operação de ITSA4"]')!
+        .click();
+      http
+        .expectOne(`${API}/api/v1/portfolios`)
+        .flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(text(element.querySelector('[role="alert"]'))).toBe(
+        'Não conseguimos carregar suas carteiras. Tente de novo em instantes.',
+      );
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
     it('closes the dialog on Cancelar and goes to the list without portfolios', async () => {
       await open();
       await launch('Lançar operação de BTC', [portfolio('p1', 'A', 1), portfolio('p2', 'B', 1)]);

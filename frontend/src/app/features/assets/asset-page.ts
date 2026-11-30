@@ -35,7 +35,7 @@ import { MarketBlock, remote } from '../../shared/ui/market-block';
 import { missingIndexes } from '../portfolios/portfolio-charts';
 import { BENCHMARKS, PERIOD_NAME, quotesFigure, returnFigure } from './asset-charts';
 import { AssetsService } from './assets.service';
-import { operationLauncher } from './operation-launcher';
+import { LAUNCH_FAILED, operationLauncher } from './operation-launcher';
 import { PortfolioPicker } from './portfolio-picker';
 
 /** Periods of the Cotação (C2) and the chips of the Rentabilidade (C3), default 1A / 12 meses (handoff, frame 8). */
@@ -179,15 +179,20 @@ export function periodNotes({ periods }: AssetPerformance): string[] {
                       </div>
                     }
                   </div>
-                  <button
-                    appButton
-                    type="button"
-                    class="w-full md:w-auto"
-                    (click)="launcher.launch(a)"
-                  >
-                    <app-icon name="plus" />
-                    Lançar operação
-                  </button>
+                  <div class="flex flex-col gap-2 md:items-end">
+                    <button
+                      appButton
+                      type="button"
+                      class="w-full md:w-auto"
+                      (click)="launcher.launch(a)"
+                    >
+                      <app-icon name="plus" />
+                      Lançar operação
+                    </button>
+                    @if (launcher.failed()) {
+                      <p role="alert" class="text-body-sm text-negative">{{ launchFailed }}</p>
+                    }
+                  </div>
                 </div>
               </div>
 
@@ -501,6 +506,7 @@ export class AssetPage {
     this.service.performance(this.ticker, this.returnPeriod()),
   );
   protected readonly launcher = operationLauncher();
+  protected readonly launchFailed = LAUNCH_FAILED;
 
   /** Both market calls failing is the error of the screen (handoff, "Estados do S1+"). */
   protected readonly screen = computed(() =>

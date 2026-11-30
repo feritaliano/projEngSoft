@@ -1,11 +1,16 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ErrorHandler, Injector, runInInjectionContext } from '@angular/core';
+import {
+  EnvironmentInjector,
+  ErrorHandler,
+  createEnvironmentInjector,
+  runInInjectionContext,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideApiConfiguration } from '../../api/api-configuration';
 import { AssetDto, PortfolioDto } from '../../api/models';
-import { operationLauncher } from './operation-launcher';
+import { LAUNCH_FAILED, operationLauncher } from './operation-launcher';
 
 const API = 'http://api.test';
 const PETR4: AssetDto = {
@@ -30,6 +35,7 @@ describe('operationLauncher (C1, "Lançar operação")', () => {
   let handleError: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.spyOn>;
   let launcher: ReturnType<typeof operationLauncher>;
+  let injector: EnvironmentInjector;
 
   beforeEach(() => {
     handleError = vi.fn();
@@ -44,7 +50,9 @@ describe('operationLauncher (C1, "Lançar operação")', () => {
     });
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    launcher = runInInjectionContext(TestBed.inject(Injector), operationLauncher);
+    // A child injector of its own, destroyed as a screen is when the user leaves it.
+    injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    launcher = runInInjectionContext(injector, operationLauncher);
   });
 
   afterEach(() => http.verify());
@@ -72,13 +80,38 @@ describe('operationLauncher (C1, "Lançar operação")', () => {
     });
   });
 
-  it('reports only a failure the front did not expect (U7a)', () => {
+  it('says that the portfolios could not be read, until the next click, and reports only the unexpected (U7a)', () => {
     launcher.launch(PETR4);
     answer(503);
+    expect(launcher.failed()).toBe(true);
     expect(handleError).not.toHaveBeenCalled();
 
     launcher.launch(PETR4);
+    expect(launcher.failed()).toBe(false);
     answer(400);
+    expect(launcher.failed()).toBe(true);
     expect(handleError).toHaveBeenCalledWith(expect.any(HttpErrorResponse));
+    expect(LAUNCH_FAILED).toBe(
+      'Não conseguimos carregar suas carteiras. Tente de novo em instantes.',
+    );
+  });
+
+  it('asks once on a double click', () => {
+    launcher.launch(PETR4);
+    launcher.launch(PETR4);
+    answer([portfolio('p1')]);
+    expect(navigate).toHaveBeenCalledTimes(1);
+
+    launcher.launch(PETR4);
+    answer([portfolio('p1')]);
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not navigate when the answer comes after leaving the screen', () => {
+    launcher.launch(PETR4);
+    injector.destroy();
+    const request = http.expectOne(`${API}/api/v1/portfolios`);
+    expect(request.cancelled).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

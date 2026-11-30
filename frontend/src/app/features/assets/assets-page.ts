@@ -25,7 +25,7 @@ import { LoadError, SKELETON_DELAY_MS, expectedFailure } from '../../shared/ui/l
 import { Icon } from '../../shared/ui/icon';
 import { IconButton } from '../../shared/ui/icon-button';
 import { TextField } from '../../shared/ui/text-field';
-import { operationLauncher } from './operation-launcher';
+import { LAUNCH_FAILED, operationLauncher } from './operation-launcher';
 import { PortfolioPicker } from './portfolio-picker';
 import {
   AssetsService,
@@ -81,6 +81,9 @@ import {
           (retry)="retry()"
         />
       } @else {
+        @if (launcher.failed()) {
+          <p role="alert" class="text-body-sm text-negative">{{ launchFailed }}</p>
+        }
         @if (term()) {
           <p aria-live="polite" class="text-body-sm text-secondary">
             {{ status() === 'loading' ? 'Buscando “' + term() + '”…' : found() }}
@@ -262,6 +265,7 @@ export class AssetsPage {
   private readonly total = signal(0);
   protected readonly status = signal<'loading' | 'error' | 'ready'>('loading');
   protected readonly launcher = operationLauncher();
+  protected readonly launchFailed = LAUNCH_FAILED;
   protected readonly slow = signal(false);
 
   protected readonly found = computed(
