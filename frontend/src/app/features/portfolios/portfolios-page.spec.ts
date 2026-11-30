@@ -216,6 +216,17 @@ describe('PortfoliosPage', () => {
       expect(element.querySelector('[aria-busy]')).toBeNull();
     });
 
+    it('puts a card in one row only from lg, where the 520 px of figures leave room for the name (D68)', async () => {
+      const { element } = await open();
+      const card = element.querySelector('li')!;
+
+      // jsdom has no layout: the breakpoints are checked in the classes; widths were measured in a browser.
+      expect(card.className).toContain('lg:flex-row');
+      expect(card.className).not.toContain('md:flex-row');
+      expect(card.querySelector('dl')!.className).toContain('lg:w-130');
+      expect(card.querySelector('dl')!.className).not.toContain('md:w-130');
+    });
+
     it('shows "Patrimônio somado" with its ⓘ and the date and source of the close (USER_EQUITY, D64c)', async () => {
       const { element, stable } = await open(SEED, 'pending');
       http.expectOne(TOTALS_URL).flush(TOTALS);
