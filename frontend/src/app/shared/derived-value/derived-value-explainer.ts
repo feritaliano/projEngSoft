@@ -13,6 +13,7 @@ import {
 import { DerivedValue } from '../../api/models';
 import { ExplainedAsset, Explained, explain, triggerLabel } from './explanation';
 import { EXPLAINER_TEXTS } from './microcopy.pt-BR';
+import { assetName } from '../assets/asset-type';
 
 let nextId = 0;
 
@@ -110,6 +111,9 @@ let nextId = 0;
             <p class="text-numeric-md tabular-nums text-primary">{{ e.account }}</p>
           </div>
           <p class="text-body-sm text-secondary">{{ e.explanation }}</p>
+          @for (note of e.notes; track note) {
+            <p class="text-body-sm text-secondary">{{ note }}</p>
+          }
           <p class="text-caption text-secondary">{{ e.footer }}</p>
         </div>
       }
@@ -120,6 +124,8 @@ export class DerivedValueExplainer {
   readonly value = input.required<DerivedValue>();
   /** The asset of the number, for its name and the format of quantities; null for portfolio totals. */
   readonly asset = input<ExplainedAsset | null>(null);
+  /** The class or sector of an allocation number, for the {group} of its label (microcopy, 13.4). */
+  readonly group = input<string | null>(null);
   /** Resumo da operação (D42): the realized profit is an estimate there. */
   readonly preview = input(false);
   /** A text link instead of the ⓘ: "Como foi calculado" (indicators of the Detail) or another text. */
@@ -141,8 +147,13 @@ export class DerivedValueExplainer {
   protected readonly name = computed(() => {
     const link = this.link();
     return !link || link === EXPLAINER_TEXTS.title
-      ? triggerLabel(this.value(), this.preview())
+      ? triggerLabel(this.value(), this.preview(), this.subject())
       : null;
+  });
+  /** {group} of a label: the group, else the asset ("Rentabilidade de PETR4"). */
+  private readonly subject = computed(() => {
+    const asset = this.asset();
+    return this.group() ?? (asset ? assetName(asset) : null);
   });
   protected readonly explanation = computed(() => {
     const shown = this.shown();
@@ -155,7 +166,7 @@ export class DerivedValueExplainer {
 
   protected open(): void {
     this.panel().nativeElement.showModal();
-    this.show({ value: this.value(), asset: this.asset() });
+    this.show({ value: this.value(), asset: this.asset(), group: this.subject() });
   }
 
   /** Shows a value in the panel and puts the focus on its title, so the reader starts over (handoff U5). */

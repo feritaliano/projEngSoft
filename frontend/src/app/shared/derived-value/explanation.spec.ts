@@ -1,7 +1,15 @@
-import { DerivedValue, FormulaCode } from '../../api/models';
+import { DerivedValue } from '../../api/models';
+import { FORMULA_CODE } from '../../api/models/formula-code-array';
 import {
+  ALLOCATION_PERCENT,
   AVG_PRICE,
+  CDI,
+  DAY_CHANGE,
+  EQUITY,
   GROSS,
+  IBOV,
+  IPCA,
+  MARKET_VALUE,
   PETR4,
   PORTFOLIO_COST,
   PORTFOLIO_PROFIT,
@@ -9,6 +17,10 @@ import {
   SALE_PROFIT,
   TOTAL_BUY,
   TOTAL_COST,
+  TWR,
+  UNREALIZED,
+  UNREALIZED_PERCENT,
+  USER_EQUITY,
 } from '../../../testing/derived-values';
 import { explain, triggerLabel } from './explanation';
 import { FORMULA_TEXTS } from './microcopy.pt-BR';
@@ -18,23 +30,158 @@ const plain = (value: string) => value.replaceAll(NBSP, ' ');
 const rows = (value: DerivedValue, asset: typeof PETR4 | null = PETR4) =>
   explain({ value, asset }).rows.map((r) => ({ ...r, value: plain(r.value) }));
 
-describe('explain (C1, the 9 formulaCode of the microcopy, section 3)', () => {
-  it('has the texts of the 9 formulaCode of S1; the S1+ ones wait for UX-2 (D64)', () => {
-    const codes: FormulaCode[] = [
-      'AVG_PRICE_BUY',
-      'TOTAL_COST',
-      'REALIZED_PROFIT',
-      'POSITION_REALIZED_PROFIT',
-      'PORTFOLIO_TOTAL_COST',
-      'PORTFOLIO_REALIZED_PROFIT',
-      'OPERATION_GROSS',
-      'OPERATION_TOTAL_BUY',
-      'OPERATION_NET_SELL',
-    ];
-    const withText = Object.entries(FORMULA_TEXTS)
-      .filter(([, texts]) => texts.label)
-      .map(([code]) => code);
-    expect(withText.sort()).toEqual(codes.sort());
+describe('explain (C1, the formulaCode of the microcopy, sections 3 and 13.4)', () => {
+  it('has the texts of every formulaCode of the contract: the 9 of S1 and the 19 of S1+ (D64)', () => {
+    const missing = FORMULA_CODE.filter((code) => {
+      const texts = FORMULA_TEXTS[code];
+      return ![texts.label, texts.of, texts.formula, texts.explanation].every(Boolean);
+    });
+    expect(FORMULA_CODE).toHaveLength(28);
+    expect(missing).toEqual([]);
+  });
+
+  it('MARKET_VALUE: the close as a MARKET input, note (E) and the footer of the market (13.2, 13.3)', () => {
+    const e = explain({ value: MARKET_VALUE, asset: PETR4 });
+
+    expect(e.heading).toBe('Valor de mercado · PETR4');
+    expect(rows(MARKET_VALUE).map((r) => [r.label, r.origin, r.value])).toEqual([
+      ['Quantidade em carteira', 'Suas operações até 29/10/2026', '100'],
+      ['Último fechamento', 'Fechamento de 29/10/2026 · B3 (COTAHIST)', 'R$ 35,20'],
+    ]);
+    expect(e.account).toBe('100 × 35,20 = 3.520,00');
+    expect(e.notes).toEqual([
+      'Os fechamentos da B3 não são ajustados por desdobramento ou grupamento. Se houve um no período, este número fica distorcido até a etapa S2.',
+    ]);
+    expect(e.footer).toBe(
+      'Calculado em 30/10/2026 a partir das suas operações nesta carteira e dos fechamentos da B3.',
+    );
+  });
+
+  it('percentages: with sign and 2 places in the panel, "%" in the account; links say "Ver cálculo da …" (13.1)', () => {
+    const e = explain({ value: UNREALIZED_PERCENT, asset: PETR4 });
+
+    expect(e.value).toBe('+ 9,89%');
+    expect(e.tone).toBe('positive');
+    expect(e.account).toBe('316,73 ÷ 3.203,27 × 100 = 9,89%');
+    expect(rows(UNREALIZED_PERCENT)[0]).toMatchObject({
+      label: 'Ganho ou perda não realizado',
+      origin: 'Ver cálculo do ganho ou perda não realizado',
+      value: '+ R$ 316,73',
+      tone: 'positive',
+    });
+    expect(rows(UNREALIZED)[0].origin).toBe('Ver cálculo do valor de mercado');
+  });
+
+  it('POSITION_DAY_CHANGE: a loss with sign, the day operations as their own origin', () => {
+    const e = explain({ value: DAY_CHANGE, asset: PETR4 });
+
+    expect(plain(e.value)).toBe('− R$ 12,50');
+    expect(e.tone).toBe('negative');
+    expect(rows(DAY_CHANGE)[2]).toMatchObject({
+      label: 'Compras do dia',
+      origin: 'Suas operações de 29/10/2026',
+    });
+    expect(e.account).toBe('3.520,00 − 3.532,50 − 0,00 + 0,00 = −12,50');
+  });
+
+  it('TWR: quotas with 6 places, notes (P) and (E), the calculated quota as its origin', () => {
+    const e = explain({ value: TWR, asset: null });
+
+    expect(e.heading).toBe('Rentabilidade (TWR)');
+    expect(e.value).toBe('+ 9,84%');
+    expect(rows(TWR, null).map((r) => [r.label, r.origin, r.value])).toEqual([
+      [
+        'Cota no início',
+        'Calculada das suas operações e dos fechamentos até 05/01/2026',
+        '1,000000',
+      ],
+      ['Cota no fim', 'Calculada das suas operações e dos fechamentos até 29/10/2026', '1,098412'],
+    ]);
+    expect(e.account).toBe('(1,098412 ÷ 1,000000 − 1) × 100 = 9,84%');
+    expect(e.notes).toHaveLength(2);
+    expect(e.notes[0]).toMatch(/^Não inclui proventos/);
+    expect(triggerLabel(TWR)).toBe('Como foi calculado: Rentabilidade (TWR)');
+  });
+
+  it('CDI, IPCA and Ibovespa: the factor of the rates (the IPCA by month), the points, their own footers', () => {
+    const cdi = explain({ value: CDI, asset: null });
+    expect(cdi.rows[1].origin).toBe(
+      'Fator das taxas diárias do CDI até 29/10/2026 · Banco Central (SGS)',
+    );
+    expect(cdi.account).toBe('(1,115200 ÷ 1,000000 − 1) × 100 = 11,52%');
+    expect(cdi.footer).toBe(
+      'Calculado em 30/10/2026 a partir das taxas publicadas pelo Banco Central (SGS).',
+    );
+    expect(cdi.notes).toEqual([]);
+
+    expect(explain({ value: IPCA, asset: null }).rows[1].origin).toBe(
+      'Fator das taxas mensais do IPCA até 09/2026 · Banco Central (SGS)',
+    );
+
+    const ibov = explain({ value: IBOV, asset: null });
+    expect(rows(IBOV, null).map((r) => [r.origin, r.value])).toEqual([
+      ['Pontos de 05/01/2026 · B3', '120.000,00 pontos'],
+      ['Pontos de 29/10/2026 · B3', '134.520,00 pontos'],
+    ]);
+    expect(ibov.footer).toBe(
+      'Calculado em 30/10/2026 a partir dos pontos do Ibovespa publicados pela B3.',
+    );
+  });
+
+  it('ALLOCATION_PERCENT: the group in the label and in its inputs, a weight without sign (13.4)', () => {
+    const e = explain({ value: ALLOCATION_PERCENT, asset: null, group: 'Ações' });
+
+    expect(e.heading).toBe('% de Ações na carteira');
+    expect(e.value).toBe('39,75%');
+    expect(e.rows[0]).toMatchObject({
+      label: 'Valor de mercado de Ações',
+      origin: 'Ver cálculo do valor de mercado do grupo',
+    });
+    expect(e.rows[0].link?.group).toBe('Ações');
+    expect(explain(e.rows[0].link!).heading).toBe('Valor de mercado de Ações');
+    expect(triggerLabel(ALLOCATION_PERCENT, false, 'FIIs')).toBe(
+      'Como foi calculado: % de FIIs na carteira',
+    );
+  });
+
+  it('PORTFOLIO_EQUITY: a sum of the market value of each position; empty, "Nenhuma posição aberta" (13.5)', () => {
+    const e = explain({ value: EQUITY, asset: null });
+
+    expect(rows(EQUITY, null)[0]).toMatchObject({
+      label: 'PETR4',
+      origin: 'Posição aberta · ver cálculo do valor de mercado',
+      value: 'R$ 3.520,00',
+    });
+    expect(e.account).toBe('3.520,00 = 16.743,50');
+
+    const empty = explain({ value: { ...EQUITY, value: '0', inputs: [] }, asset: null });
+    expect(empty.empty).toBe('Nenhuma posição aberta nesta carteira.');
+    expect(plain(empty.account)).toBe('= R$ 0,00');
+  });
+
+  it('USER_EQUITY: one item per portfolio, named by it, linking to its equity, with the footer (U)', () => {
+    const e = explain({ value: USER_EQUITY, asset: null });
+
+    expect(rows(USER_EQUITY, null)[0]).toMatchObject({
+      label: 'Longo prazo',
+      origin: 'Carteira · ver cálculo do patrimônio',
+      value: 'R$ 16.743,50',
+    });
+    expect(e.rows[0].link?.value).toBe(EQUITY);
+    expect(e.footer).toBe(
+      'Calculado em 30/10/2026 a partir de todas as suas carteiras e dos fechamentos da B3.',
+    );
+  });
+
+  it('a MARKET input of an unknown source has no origin line', () => {
+    const e = explain({
+      value: {
+        ...MARKET_VALUE,
+        inputs: [{ ...MARKET_VALUE.inputs[1], marketSource: 'OTHER' as never }],
+      },
+      asset: PETR4,
+    });
+    expect(e.rows[0].origin).toBeNull();
   });
 
   it('AVG_PRICE_BUY: inputs by name and origin, intermediate PM with 4 places, no sum in the front', () => {

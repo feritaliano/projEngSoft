@@ -46,12 +46,12 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   // text of the row starts with the template's whitespace, hence \s*.
   await expect(row(/^\s*Total/)).toContainText('R$ 16.151,27');
   await expect(row('WEGE3')).toHaveCount(0);
-  // Groups by the cost of the class, highest first (D63): Ações 6.164,27, Cripto 4.100, ETFs 2.369, Renda fixa 2.000,
-  // FIIs 1.518. A class without positions (BDRs) does not show.
+  // Groups by the market value of the class, highest first (D63, D64a; fixed income and crypto at cost): Ações,
+  // Cripto, ETFs, Renda fixa, FIIs at the last close of the seed. A class without positions (BDRs) does not show.
   await expect(open).toContainText(/Ações[\s\S]*Cripto[\s\S]*ETFs[\s\S]*Renda fixa[\s\S]*FIIs/);
   await expect(open.getByText('BDRs')).toHaveCount(0);
-  // Stages after the S1 stay out of the DOM (D48).
-  await expect(page.getByText('Valor de mercado')).toHaveCount(0);
+  // The market columns of the S1+ (D64) are checked in market.spec.ts; other stages stay out of the DOM (D48).
+  await expect(page.getByRole('button', { name: 'Carteira ideal' })).toHaveCount(0);
   await expect(tabs(page).getByRole('link', { name: 'Proventos' })).toHaveCount(0);
 
   // Closed positions start collapsed (D41).

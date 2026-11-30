@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DerivedValue } from '../../api/models';
-import { PETR4, TOTAL_COST } from '../../../testing/derived-values';
+import { ALLOCATION_PERCENT, PETR4, TOTAL_COST, TWR } from '../../../testing/derived-values';
 import { text } from '../../../testing/text';
 import { DerivedValueExplainer } from './derived-value-explainer';
 
@@ -113,4 +113,35 @@ describe('DerivedValueExplainer (C1)', () => {
     expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('S1+: fills the group of the label and shows the notes after the explanation (13.3, 13.4)', async () => {
+    const fixture = TestBed.createComponent(GroupHost);
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    const trigger = element.querySelector('button')!;
+
+    expect(trigger.getAttribute('aria-label')).toBe('Como foi calculado: % de Ações na carteira');
+    trigger.click();
+    await fixture.whenStable();
+    const panel = text(element.querySelector('dialog'));
+    expect(panel).toContain('% de Ações na carteira 39,75%');
+    expect(panel).toContain('Valor de mercado de Ações');
+
+    fixture.componentInstance.value.set(TWR);
+    await fixture.whenStable();
+    trigger.click(); // reopens with the new value
+    await fixture.whenStable();
+    expect(text(element.querySelector('dialog'))).toContain(
+      'Não inclui proventos (dividendos, JCP e rendimentos): mede só a variação de preço.',
+    );
+  });
 });
+
+@Component({
+  imports: [DerivedValueExplainer],
+  template: `<app-derived-value-explainer [value]="value()" group="Ações" />`,
+})
+class GroupHost {
+  readonly value = signal<DerivedValue>(ALLOCATION_PERCENT);
+}

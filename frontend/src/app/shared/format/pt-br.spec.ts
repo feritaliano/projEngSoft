@@ -1,13 +1,54 @@
 import {
+  closeLine,
   formatAmount,
   formatAveragePrice,
   formatDate,
+  formatFactor,
   formatMoney,
+  formatMonth,
+  formatMonthNumber,
+  formatPercent,
   formatQuantity,
   formatSignedMoney,
+  formatSignedPercent,
   plural,
   todayInSaoPaulo,
 } from './pt-br';
+
+describe('pt-BR formatting of the S1+ (microcopy, 13.1, 13.5 and 13.6)', () => {
+  it('formats a percentage in points from the string: 2 places by default, 1 in the columns', () => {
+    expect(formatPercent('39.746')).toBe('39,75%');
+    expect(formatPercent('21.0249', 1)).toBe('21,0%');
+    expect(formatPercent('100')).toBe('100,00%');
+    expect(formatPercent('-1.7', 1)).toBe('− 1,7%');
+  });
+
+  it('gives a return its sign and tone after rounding, on both sides of zero', () => {
+    expect(formatSignedPercent('9.841')).toEqual({ text: '+ 9,84%', tone: 'positive' });
+    expect(formatSignedPercent('-1.704')).toEqual({ text: '− 1,70%', tone: 'negative' });
+    expect(formatSignedPercent('-0.004')).toEqual({ text: '0,00%', tone: 'neutral' });
+    expect(formatSignedPercent('0.004')).toEqual({ text: '0,00%', tone: 'neutral' });
+    expect(formatSignedPercent('0.005')).toEqual({ text: '+ 0,01%', tone: 'positive' });
+    expect(formatSignedPercent('-0.05', 1)).toEqual({ text: '− 0,1%', tone: 'negative' });
+  });
+
+  it('names months for the tables and the axis, and the IPCA month by number', () => {
+    expect(formatMonth('2026-10-31')).toBe('out/2026');
+    expect(formatMonth('2026-01-30', false)).toBe('jan');
+    expect(formatMonthNumber('2026-09-01')).toBe('09/2026');
+  });
+
+  it('shows a quota or a factor with 6 places', () => {
+    expect(formatFactor('1.0984123456')).toBe('1,098412');
+    expect(formatFactor('1')).toBe('1,000000');
+  });
+
+  it('says the date and source of the close, or that none was loaded yet', () => {
+    expect(closeLine('2026-10-29')).toBe('Fechamento de 29/10/2026 · B3');
+    expect(closeLine('2026-10-29', true)).toBe('fechamento de 29/10/2026 · B3');
+    expect(closeLine(null)).toBe('Sem fechamento da B3 carregado ainda.');
+  });
+});
 
 // Intl puts a no-break space (U+00A0) between the currency and the number.
 const NBSP = String.fromCharCode(0xa0);
