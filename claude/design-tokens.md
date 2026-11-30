@@ -1,6 +1,6 @@
 # Design tokens — Carteira B3
 
-> Criado em 30/10/2026 (U1); cores de gráfico acrescentadas no mesmo dia (D45); `bg/inverse` passa a ser o fundo do tooltip em 31/10/2026 (D51). Fonte da verdade visual: variáveis do arquivo Figma (https://www.figma.com/design/71YUqOEoUNi1HIPcLZd0qo, página Fundamentos). O `tailwind.config` do frontend (W1) espelha esta tabela 1:1; nenhum valor visual fora destes tokens. Dono: agente UX/UI; o frontend só lê. Mudança de token muda o Figma e esta tabela na mesma tarefa.
+> Criado em 30/10/2026 (U1); cores de gráfico acrescentadas no mesmo dia (D45); `bg/inverse` passa a ser o fundo do tooltip em 31/10/2026 (D51). Fonte da verdade visual: variáveis do arquivo Figma (https://www.figma.com/design/71YUqOEoUNi1HIPcLZd0qo, página Fundamentos). O `@theme` de `frontend/src/styles.css` (Tailwind 4, D58) espelha esta tabela 1:1; nenhum valor visual fora destes tokens. Dono: agente UX/UI; o frontend só lê. Mudança de token muda o Figma e esta tabela na mesma tarefa. `elevation/overlay` conferido com o Figma em 30/11/2026 (U7c).
 
 ## Convenção de nomes
 - Figma: `grupo/subgrupo/nome` (ex.: `color/bg/surface`). CSS: `var(--color-bg-surface)` (sintaxe web já gravada em cada variável). Tailwind: chave aninhada equivalente (ex.: `bg-surface`, `text-secondary`, `border-strong`, `p-4`, `rounded-md`).
@@ -88,4 +88,4 @@ Números sempre com `font-variant-numeric: tabular-nums`.
 ## Efeitos
 | Estilo | Valor | Uso |
 |---|---|---|
-| `elevation/overlay` | sombra 0 8 24, preto 16% | Painel "como foi calculado", diálogos, menus suspensos |
+| `elevation/overlay` | sombra projetada x 0, y 8, desfoque 24, espalhamento 0, `#14171F` a 16% | Painel "como foi calculado", diálogos, menus suspensos |
