@@ -30,7 +30,8 @@ let nextId = 0;
   selector: 'app-derived-value-explainer',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-flex' },
+  // align-middle: an icon has no text baseline, so beside a number it would sit on the baseline, above the text center.
+  host: { class: 'inline-flex align-middle' },
   template: `
     <button
       #trigger

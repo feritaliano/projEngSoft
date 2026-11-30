@@ -127,6 +127,14 @@ describe('DerivedValueExplainer (C1)', () => {
     expect(dialog.classList).toContain('overflow-y-auto');
   });
 
+  it('centers the icon on the text beside it, not on its baseline', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('app-derived-value-explainer')!.classList).toContain(
+      'align-middle',
+    );
+  });
+
   it('lets the label of an input shrink beside its value instead of pushing the panel wider', async () => {
     const { dialog, open } = await render();
     await open();
