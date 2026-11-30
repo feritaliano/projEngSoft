@@ -117,7 +117,8 @@ test('the catalog opens the page of PETR4: last close, change of the day, Cotaç
       ),
     }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Ver tabela de dados' }).click();
+  // The data table opened in 1A stays open: the chart is not rebuilt on a period change.
+  await expect(page.getByRole('button', { name: 'Ocultar tabela de dados' })).toBeVisible();
   await expect(
     page.getByRole('table', { name: 'Fechamento diário de PETR4 no período de 6 meses' }),
   ).toBeVisible();
