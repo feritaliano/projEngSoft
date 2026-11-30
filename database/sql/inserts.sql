@@ -126,7 +126,7 @@ ON CONFLICT (parent_id, name) DO NOTHING;
 --   d43b27fb6e027abe0036ddca4872f85da57517025aa07f2c82870b35429ef296, 242a3dbb57f1da78be2e2eb29b7447d6515317735f1fa4403acbb52a85cef7f0.
 --   Gerado por: node database/scripts/fii-segments.mjs <CNPJs> data/raw/cvm-fii/inf_mensal_fii_{2024,2025,2026}
 --   (o arquivo extra da PF, de 12/11/2026, dá o mesmo resultado).
--- (a) Composição primeiro, no inf_mensal_fii_ativo_passivo: ativo total = Total_Necessidades_Liquidez +
+-- (a) Composição primeiro (só com ativo total positivo), no inf_mensal_fii_ativo_passivo: ativo total = Total_Necessidades_Liquidez +
 --     Total_Investido + Valores_Receber; mais da metade em Papel (CRI + CRI_CRA + Letras_Hipotecarias + LCI +
 --     LCI_LCA + LIG; no layout da CVM 175, CRA e LCA vêm somados ao CRI e à LCI) → Papel; mais da metade em FOF (FII,
 --     cotas de outros FIIs) → FOF. (b) Senão, o Segmento_Atuacao específico do informe geral (Logística, Shoppings,

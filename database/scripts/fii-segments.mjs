@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 // (a) Composição primeiro: mais da metade do ativo total em Papel → Papel; em FOF → FOF.
-// Ativo total = liquidez + investido + a receber (os três totais do informe; os itens já estão dentro deles).
+// Ativo total = liquidez + investido + a receber (os três totais do informe; os itens já estão dentro deles). Sem ativo total positivo, a composição não decide.
 const TOTAL = ["Total_Necessidades_Liquidez", "Total_Investido", "Valores_Receber"];
 // Títulos de crédito imobiliário. CRI_CRA e LCI_LCA são colunas únicas no layout da CVM 175 (desde 08/2025): o CRA e
 // a LCA vêm somados e não há como separá-los.
@@ -87,8 +87,8 @@ for (const cnpj of [...wanted].sort()) {
   if (!balance) throw new Error(`${key}: sem linha no inf_mensal_fii_ativo_passivo`);
   const total = sum(balance, TOTAL), paper = sum(balance, PAPER), fof = sum(balance, FOF);
   const declared = report.Segmento_Atuacao;
-  const [rule, segment] = 2 * paper > total ? ["a", "Papel"]
-    : 2 * fof > total ? ["a", "FOF"]
+  const [rule, segment] = total > 0 && 2 * paper > total ? ["a", "Papel"]
+    : total > 0 && 2 * fof > total ? ["a", "FOF"]
     : MANUAL.has(cnpj) ? ["d", MANUAL.get(cnpj)]
     : SPECIFIC.has(declared) ? ["b", SPECIFIC.get(declared)]
     : ["c", "Híbrido"];
