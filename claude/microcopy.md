@@ -1,6 +1,6 @@
 # Microcopy — "como foi calculado" (U4)
 
-> Criado em 31/10/2026 pelo agente de UX/UI (tarefa U4); seção 7 (ações com ícone, D51) no mesmo dia; seções 8 a 11 e códigos de `source` para o contrato do K4 em 10/11/2026; seção 10 por código de erro (D56) no mesmo dia; em 13/11/2026 (U7a), origem `FORM` da prévia, origem `ASSET_POSITION` sem repetir o ativo, estados do Resumo e seção 12 (erros de carregamento); em 28/11/2026 (UX-2, D64), seção 13 com os 19 `formulaCode` do contrato do S1+ (PR #68) e, no mesmo dia, carregando e erro dos blocos de mercado (seção 12) e resumo e tabela de dados dos gráficos (13.6). Fonte única dos textos do `DerivedValueExplainer` (C1) e dos ⓘ do S1. O frontend gera a partir desta tabela um dicionário indexado por `formulaCode` (`frontend/src/app/shared/derived-value/microcopy.pt-BR.ts`) e não escreve esses textos nos templates (D26, arquitetura 7.5). Mudança de texto = mudança neste arquivo.
+> Criado em 31/10/2026 pelo agente de UX/UI (tarefa U4); seção 7 (ações com ícone, D51) no mesmo dia; seções 8 a 11 e códigos de `source` para o contrato do K4 em 10/11/2026; seção 10 por código de erro (D56) no mesmo dia; em 13/11/2026 (U7a), origem `FORM` da prévia, origem `ASSET_POSITION` sem repetir o ativo, estados do Resumo e seção 12 (erros de carregamento); em 28/11/2026 (UX-2, D64), seção 13 com os 19 `formulaCode` do contrato do S1+ (PR #68) e, no mesmo dia, carregando e erro dos blocos de mercado (seção 12) e resumo e tabela de dados dos gráficos (13.6); em 30/11/2026 (W6), falhas pontuais da página do ativo e do Catálogo (seção 12) e linha de fonte dos cartões de comparação (13.5). Fonte única dos textos do `DerivedValueExplainer` (C1) e dos ⓘ do S1. O frontend gera a partir desta tabela um dicionário indexado por `formulaCode` (`frontend/src/app/shared/derived-value/microcopy.pt-BR.ts`) e não escreve esses textos nos templates (D26, arquitetura 7.5). Mudança de texto = mudança neste arquivo.
 
 ## 1. Como o componente monta o painel
 O backend devolve todo número derivado como `DerivedValue` = `{ value, formulaCode, inputs: [{ name, value, source, referenceDate }], asOf }` (arquitetura, seção 7). O painel é sempre o mesmo, de cima para baixo:
@@ -206,8 +206,17 @@ Quando cada estado aparece: `claude/handoff-ux.md`, "Carregando e erro por tela"
 | Bloco Rentabilidade (Detalhe e página do ativo, S1+) | Calculando a rentabilidade… | Não conseguimos calcular a rentabilidade | O resto da página continua disponível. |
 | Bloco Alocação (Detalhe, S1+) | Carregando a alocação… | Não conseguimos carregar a alocação | O resto da carteira continua disponível. |
 | Bloco Cotação (página do ativo, S1+) | Carregando a cotação… | Não conseguimos carregar a cotação | O resto da página continua disponível. |
+| "Lançar operação" com as carteiras sem carregar (Catálogo e página do ativo, W6) | — | — | Não conseguimos carregar suas carteiras. Tente de novo em instantes. |
+| Gráfico que não desenha, com botão "Ver tabela de dados" (Detalhe e Cotação, W6) | — | — | Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”. |
+| Gráfico que não desenha, sem botão de tabela (Rentabilidade acumulada da página do ativo, W6) | — | — | Não conseguimos desenhar o gráfico. Os mesmos números estão na tabela “Rentabilidade por período”, abaixo. |
+| Ativo sem nenhum fechamento (`unavailableReason` = `NO_QUOTE`), na Cotação e na Rentabilidade da página do ativo (W6) | — | — | Ainda não há fechamento da B3 deste ativo no sistema. |
 
 Nos blocos do S1+, o erro fica dentro do cartão do bloco (título do bloco visível), com o mesmo botão **Tentar de novo**, que refaz só a chamada daquele bloco (`claude/handoff-ux.md`, "Estados do S1+").
+
+As quatro linhas do W6 não têm título nem botão "Tentar de novo":
+- **Carteiras sem carregar:** alerta (`role="alert"`) logo abaixo de "Lançar operação"; o diálogo "Em qual carteira lançar {ativo}?" não abre; um novo clique no botão tenta de novo e tira o alerta.
+- **Gráfico que não desenha** (o módulo do gráfico não carregou): o texto ocupa o lugar do desenho; a nota de fonte, o botão "Ver tabela de dados" e a tabela continuam.
+- **Ativo sem nenhum fechamento:** o texto fica no lugar dos dois gráficos; o cabeçalho mostra "sem cotação" no lugar do preço, como na renda fixa e na cripto (13.5); cartões e tabela "Rentabilidade por período" com "—".
 
 ## 13. S1+ (D64): mercado, alocação e rentabilidade (UX-2, 28/11/2026)
 Textos dos 19 `formulaCode` do contrato do PR #68. O painel continua o da seção 1; o que muda está abaixo. Os números de mercado usam o fechamento do último pregão da B3, nunca tempo real (D64c). Renda fixa e cripto entram pelo custo, com "sem cotação" (D55). Sem proventos, toda rentabilidade mede só o preço (D64b). As cotações do COTAHIST não são ajustadas por desdobramento ou grupamento (D64b, sem o E1).
@@ -301,6 +310,7 @@ O fator do CDI e do IPCA é **calculado** a partir das taxas publicadas. Por iss
 | Usuário sem carteira | Cabeçalho da Lista sem "Patrimônio somado" (estado vazio da Lista) |
 | Comparação sem dado do índice na janela | "—" na coluna do índice e, abaixo do gráfico ou da tabela: "{CDI \| Ibovespa \| IPCA} sem dado publicado para todo o período." |
 | Data e fonte do fechamento, ao lado dos números de mercado | Fechamento de {marketData.closeDate dd/mm/aaaa} · B3. Sem fechamento carregado (`closeDate` null): "Sem fechamento da B3 carregado ainda." |
+| Linha de fonte dos cartões de comparação (página do ativo, Rentabilidade; W6) | Ibovespa: "Fonte: B3". CDI: "Fonte: Banco Central (SGS)". IPCA: "Fonte: Banco Central (SGS)". Mesmo padrão nos três, sem "Para comparação" (o subtítulo da tabela já diz que é comparação). O cartão do ativo tem "Como foi calculado" no lugar da fonte |
 
 ### 13.6 Gráficos: resumo acessível e tabela de dados
 Cada gráfico tem um resumo (`aria-label` do contêiner `role="img"`) e o botão de texto **Ver tabela de dados** / **Ocultar tabela de dados** (`aria-expanded`), que abre a tabela com a legenda (`<caption>`) abaixo. Datas dd/mm/aaaa; meses "mmm/aaaa" ("out/2026"); números como na tela.
