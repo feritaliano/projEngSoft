@@ -214,7 +214,7 @@ Quando cada estado aparece: `claude/handoff-ux.md`, "Carregando e erro por tela"
 Nos blocos do S1+, o erro fica dentro do cartão do bloco (título do bloco visível), com o mesmo botão **Tentar de novo**, que refaz só a chamada daquele bloco (`claude/handoff-ux.md`, "Estados do S1+").
 
 As quatro linhas do W6 não têm título nem botão "Tentar de novo":
-- **Carteiras sem carregar:** alerta (`role="alert"`) logo abaixo de "Lançar operação"; o diálogo "Em qual carteira lançar {ativo}?" não abre; um novo clique no botão tenta de novo e tira o alerta.
+- **Carteiras sem carregar:** alerta (`role="alert"`) logo abaixo de "Lançar operação" na página do ativo e, no Catálogo (um botão por linha), um só acima dos resultados; o diálogo "Em qual carteira lançar {ativo}?" não abre; um novo clique no botão tenta de novo e tira o alerta.
 - **Gráfico que não desenha** (o módulo do gráfico não carregou): o texto ocupa o lugar do desenho; a nota de fonte, o botão "Ver tabela de dados" e a tabela continuam.
 - **Ativo sem nenhum fechamento:** o texto fica no lugar dos dois gráficos; o cabeçalho mostra "sem cotação" no lugar do preço, como na renda fixa e na cripto (13.5); cartões e tabela "Rentabilidade por período" com "—".
 
