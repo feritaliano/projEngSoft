@@ -216,14 +216,15 @@ describe('PortfoliosPage', () => {
       expect(element.querySelector('[aria-busy]')).toBeNull();
     });
 
-    it('puts a card in one row only between lg and xl (D68)', async () => {
+    it('lists one card per row, each card in one line from lg (D68)', async () => {
       const { element } = await open();
       const card = element.querySelector('li')!;
 
       // jsdom has no layout: the breakpoints are checked in the classes; widths were measured in a browser.
       expect(card.className).toContain('lg:flex-row');
       expect(card.className).not.toContain('md:flex-row');
-      expect(card.className).toContain('xl:flex-col');
+      expect(card.className).not.toContain('xl:');
+      expect(element.querySelector('ul')!.className).not.toContain('grid-cols');
       expect(card.querySelector('dl')!.className).toContain('lg:w-130');
       expect(card.querySelector('dl')!.className).not.toContain('md:w-130');
     });

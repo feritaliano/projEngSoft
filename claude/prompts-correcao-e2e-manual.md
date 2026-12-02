@@ -48,7 +48,7 @@ Faça:
 5. Layout em largura total (D68a):
    - O conteúdo ocupa a largura da janela, com margens de spacing/8 no desktop e spacing/4 no mobile, alinhado ao logo do AppHeader. Largura máxima de 1984 px com as margens (conteúdo até 1920 px), para telas muito largas.
    - Novo ponto de quebra xl = 1280 px, que já está no @theme do styles.css. Registre-o em design-tokens.md e na tabela de pontos de quebra do handoff (linha 134).
-   - Lista de carteiras: 2 colunas de cartões a partir de 1280 px, com o cartão empilhado. Entre 768 e 1279 px, uma coluna, com o nome da carteira legível.
+   - Lista de carteiras: um cartão por linha em qualquer largura (pedido do usuário). A partir de 1024 px, o cartão fica em uma linha, com os números à direita; abaixo disso, empilhado, com o nome da carteira legível.
    - Formulário de operação: formulário e resumo limitados a 1120 px.
    - Catálogo: a coluna Nome não trunca a partir de 1280 px.
    - Atualize a linha 14 do handoff ("conteúdo 1120 px").
