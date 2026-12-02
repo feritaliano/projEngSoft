@@ -4,6 +4,7 @@ import type {
   FiiSegment,
 } from '../../reference-data/domain/fii-sector';
 import {
+  type CvmRejectedLine,
   type FiiBalanceRow,
   type FiiGeneralRow,
   latestReports,
@@ -22,7 +23,10 @@ export const FII_SEGMENT_CORRECTIONS: ReadonlyMap<string, FiiSegment> = new Map(
   ],
 );
 
-/** D67 (b): a specific Segmento_Atuacao. Any other value (Multicategoria, Outros, Híbrido, empty...) is Híbrido. */
+/**
+ * D67 (b) a specific Segmento_Atuacao, and (c) the generic ones, Híbrido. Any other value (renamed by the CVM, badly
+ * encoded) is unknown: the FII is skipped as UNKNOWN_SEGMENT rather than guessed.
+ */
 const DECLARED: ReadonlyMap<string, FiiSegment> = new Map([
   ['Logística', 'Logística'],
   ['Shoppings', 'Shoppings'],
@@ -33,44 +37,51 @@ const DECLARED: ReadonlyMap<string, FiiSegment> = new Map([
   ['Hospital', 'Hospital'],
   ['Hotel', 'Hotel'],
   ['Educacional', 'Educacional'],
+  ['Multicategoria', 'Híbrido'],
+  ['Outros', 'Híbrido'],
+  ['Híbrido', 'Híbrido'],
+  ['Títulos e Val. Mob.', 'Híbrido'],
+  ['', 'Híbrido'],
 ]);
 
 /**
  * The segment of a FII by D67, in the order of database/scripts/fii-segments.mjs: (a) composition, more than half of
  * the total assets in real estate credit → Papel, in quotas of FIIs → FOF; then the correction by ticker; then the
- * specific declared segment; else Híbrido. Composition counts only with positive total assets: a fund reporting zero or
- * negative totals has no composition to speak of (the script would read 0 > negative as Papel).
+ * declared segment, specific or generic (Híbrido). Composition counts only with positive total assets: a fund reporting
+ * zero or negative totals has no composition to speak of. Null: the declared segment is unknown.
  */
 export function fiiSegment(
   ticker: string,
   declaredSegment: string,
   balance: Pick<FiiBalanceRow, 'total' | 'paper' | 'fof'>,
-): FiiSegment {
+): FiiSegment | null {
   const { total, paper, fof } = balance;
   if (total.gt(0)) {
     if (paper.times(2).gt(total)) return 'Papel';
     if (fof.times(2).gt(total)) return 'FOF';
   }
   return (
-    FII_SEGMENT_CORRECTIONS.get(ticker) ??
-    DECLARED.get(declaredSegment) ??
-    'Híbrido'
+    FII_SEGMENT_CORRECTIONS.get(ticker) ?? DECLARED.get(declaredSegment) ?? null
   );
 }
 
-/** Why a FII of the catalog keeps its sector as it is. */
+/** Why a FII of the catalog keeps the sector it had. */
 export type FiiSkipReason =
-  /** No latest report carries its ISIN, nor its root (FII without monthly report: no sector, D67). */
+  /** No latest report carries its ISIN, nor its root (FII without monthly report, D67). */
   | 'NO_REPORT'
   /**
-   * Its ISIN (or, without it, its root) is in the latest report of more than one fund listed on the B3, and the issuer
-   * has no CNPJ to choose.
+   * Its ISIN (or, without it, its root) is in the latest report of more than one fund, the issuer has no CNPJ to choose,
+   * and more than one of them, or none, is listed on the B3.
    */
   | 'AMBIGUOUS_ISIN'
-  /** The issuer has a CNPJ and no latest report with the ISIN is of that CNPJ. */
+  /** The issuer has a CNPJ and no latest report with the ISIN, nor with its root, is of that CNPJ. */
   | 'CNPJ_MISMATCH'
+  /** The CVM files have a rejected line of its fund as recent as the report found: it may be the latest one. */
+  | 'REJECTED_REPORT'
   /** The report has no line in inf_mensal_fii_ativo_passivo. */
   | 'NO_BALANCE'
+  /** Segmento_Atuacao is none of D67 (b) and (c), and neither the composition nor a correction decides. */
+  | 'UNKNOWN_SEGMENT'
   /** Two FIIs of the same issuer get different segments or reports. */
   | 'ISSUER_CONFLICT';
 
@@ -82,6 +93,8 @@ export interface FiiClassification {
   }[];
   /** Tickers assigned by the root of the ISIN, no report carrying the ISIN itself. */
   readonly linkedByRoot: string[];
+  /** The distinct unknown Segmento_Atuacao values (UNKNOWN_SEGMENT). */
+  readonly unknownSegments: string[];
 }
 
 /**
@@ -103,23 +116,52 @@ const grouped = (
   return groups;
 };
 
+interface Linked {
+  readonly report: FiiGeneralRow;
+  readonly byRoot: boolean;
+}
+
 /**
- * The report of a FII: the latest reports whose Codigo_ISIN is the asset's ISIN (an administrator sometimes types the
- * ISIN of another fund, so a stale or wrong one can repeat). The issuer's CNPJ, when known, decides; else the only
- * candidate, or the only one listed on the B3.
+ * The report of a FII among the latest reports whose Codigo_ISIN is the asset's ISIN (an administrator sometimes types
+ * the ISIN of another fund, so a stale or wrong one can repeat), else those of its root. The issuer's CNPJ, when known,
+ * decides, in the exact ones and then in the root; else the only candidate, or the only one listed on the B3.
  */
 function reportOf(
   fii: CatalogFii,
-  candidates: readonly FiiGeneralRow[],
-): FiiGeneralRow | FiiSkipReason {
-  if (candidates.length === 0) return 'NO_REPORT';
+  exact: readonly FiiGeneralRow[] | undefined,
+  root: readonly FiiGeneralRow[] | undefined,
+): Linked | FiiSkipReason {
   if (fii.issuerCnpj !== null) {
-    return candidates.find((c) => c.cnpj === fii.issuerCnpj) ?? 'CNPJ_MISMATCH';
+    const ofIssuer = (c: FiiGeneralRow) => c.cnpj === fii.issuerCnpj;
+    const report = exact?.find(ofIssuer);
+    if (report) return { report, byRoot: false };
+    const rooted = root?.find(ofIssuer);
+    if (rooted) return { report: rooted, byRoot: true };
+    // The root group holds the exact candidates too.
+    return root ? 'CNPJ_MISMATCH' : 'NO_REPORT';
   }
+  const candidates = exact ?? root;
+  if (!candidates) return 'NO_REPORT';
   const narrowed =
     candidates.length > 1 ? candidates.filter((c) => c.listed) : candidates;
-  return narrowed.length === 1 ? narrowed[0] : 'AMBIGUOUS_ISIN';
+  return narrowed.length === 1
+    ? { report: narrowed[0], byRoot: !exact }
+    : 'AMBIGUOUS_ISIN';
 }
+
+/** A rejected line of the fund of the report, of the same month or later (unless an older version of it). */
+const rejectedSince = (
+  report: FiiGeneralRow,
+  rejected: readonly CvmRejectedLine[],
+) =>
+  rejected.some(
+    (r) =>
+      r.cnpj === report.cnpj &&
+      r.referenceDate !== undefined &&
+      (r.referenceDate > report.referenceDate ||
+        (r.referenceDate === report.referenceDate &&
+          !(r.version !== undefined && r.version < report.version))),
+  );
 
 /**
  * The segment of each FII of the catalog from the CVM monthly reports (D67), linked by ISIN; a FII no report carries
@@ -129,6 +171,7 @@ export function classifyFiis(
   catalog: readonly CatalogFii[],
   general: readonly FiiGeneralRow[],
   balances: readonly FiiBalanceRow[],
+  rejected: readonly CvmRejectedLine[] = [],
 ): FiiClassification {
   const latest = [...latestReports(general).values()];
   const byIsin = grouped(latest, (isin) => isin);
@@ -137,46 +180,70 @@ export function classifyFiis(
 
   const byIssuer = new Map<
     string,
-    FiiSectorAssignment & { ticker: string; byRoot: boolean }
+    FiiSectorAssignment & { tickers: string[]; rootTickers: string[] }
   >();
   const conflicting = new Set<string>();
+  const unknownSegments = new Set<string>();
   const skipped: FiiClassification['skipped'] = [];
+  const skip = (ticker: string, reason: FiiSkipReason) =>
+    skipped.push({ ticker, reason });
   for (const fii of catalog) {
-    const exact = byIsin.get(fii.isin);
-    const report = reportOf(fii, exact ?? byRoot.get(rootOf(fii.isin)) ?? []);
-    if (typeof report === 'string') {
-      skipped.push({ ticker: fii.ticker, reason: report });
+    const linked = reportOf(
+      fii,
+      byIsin.get(fii.isin),
+      byRoot.get(rootOf(fii.isin)),
+    );
+    if (typeof linked === 'string') {
+      skip(fii.ticker, linked);
+      continue;
+    }
+    const { report, byRoot: root } = linked;
+    if (rejectedSince(report, rejected)) {
+      skip(fii.ticker, 'REJECTED_REPORT');
       continue;
     }
     const balance = balanceOf.get(reportKey(report));
     if (!balance) {
-      skipped.push({ ticker: fii.ticker, reason: 'NO_BALANCE' });
+      skip(fii.ticker, 'NO_BALANCE');
       continue;
     }
     const segment = fiiSegment(fii.ticker, report.declaredSegment, balance);
+    if (segment === null) {
+      unknownSegments.add(report.declaredSegment);
+      skip(fii.ticker, 'UNKNOWN_SEGMENT');
+      continue;
+    }
     const other = byIssuer.get(fii.issuerId);
     if (other && (other.segment !== segment || other.cnpj !== report.cnpj)) {
       conflicting.add(fii.issuerId);
-      skipped.push({ ticker: fii.ticker, reason: 'ISSUER_CONFLICT' });
+      skip(fii.ticker, 'ISSUER_CONFLICT');
       continue;
     }
-    byIssuer.set(fii.issuerId, {
+    const entry = other ?? {
       issuerId: fii.issuerId,
       segment,
       cnpj: report.cnpj,
-      ticker: fii.ticker,
-      byRoot: !exact,
-    });
+      tickers: [],
+      rootTickers: [],
+    };
+    entry.tickers.push(fii.ticker);
+    if (root) entry.rootTickers.push(fii.ticker);
+    byIssuer.set(fii.issuerId, entry);
   }
   const assignments: FiiSectorAssignment[] = [];
   const linkedByRoot: string[] = [];
-  for (const { ticker, byRoot: root, ...assignment } of byIssuer.values()) {
+  for (const { tickers, rootTickers, ...assignment } of byIssuer.values()) {
     if (conflicting.has(assignment.issuerId)) {
-      skipped.push({ ticker, reason: 'ISSUER_CONFLICT' });
+      for (const ticker of tickers) skip(ticker, 'ISSUER_CONFLICT');
       continue;
     }
     assignments.push(assignment);
-    if (root) linkedByRoot.push(ticker);
+    linkedByRoot.push(...rootTickers);
   }
-  return { assignments, skipped, linkedByRoot };
+  return {
+    assignments,
+    skipped,
+    linkedByRoot,
+    unknownSegments: [...unknownSegments],
+  };
 }

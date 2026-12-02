@@ -54,30 +54,41 @@ describe('CVM monthly report of FIIs (D67)', () => {
       ]);
     });
 
+    const fund = { cnpj: '97521225000125', referenceDate: '2026-09-01' };
     it.each([
       [
         'another number of fields',
         (l: string) => `${l};extra`,
-        '38 fields; the header has 37',
+        { reason: '38 fields; the header has 37', ...fund, version: 1 },
+      ],
+      [
+        'fewer fields',
+        (l: string) => l.split(';').slice(0, 3).join(';'),
+        { reason: '3 fields; the header has 37', ...fund },
       ],
       [
         'an invalid CNPJ',
         (l: string) => l.replace(MXRF, '97521225'),
-        'invalid CNPJ "97521225"',
+        { reason: 'invalid CNPJ "97521225"' },
       ],
       [
         'an invalid Data_Referencia',
         (l: string) => l.replace('2026-09-01', '09/2026'),
-        'invalid Data_Referencia "09/2026"',
+        { reason: 'invalid Data_Referencia "09/2026"' },
+      ],
+      [
+        'an impossible Data_Referencia',
+        (l: string) => l.replace('2026-09-01', '2026-02-30'),
+        { reason: 'invalid Data_Referencia "2026-02-30"' },
       ],
       [
         'an invalid Versao',
         (l: string) => l.replace(';2026-09-01;1;', ';2026-09-01;v1;'),
-        'invalid Versao "v1"',
+        { reason: 'invalid Versao "v1"', ...fund },
       ],
     ])(
-      'rejects a line with %s, with its line number, and keeps the others',
-      (_case, change, reason) => {
+      'rejects a line with %s, with its line number and fund when readable, and keeps the others',
+      (_case, change, rejection) => {
         const good = cvmLine(CVM_GENERAL_2026, MXRF, '2026-08-01');
         const bad = change(cvmLine(CVM_GENERAL_2026, MXRF, '2026-09-01'));
 
@@ -86,7 +97,7 @@ describe('CVM monthly report of FIIs (D67)', () => {
         );
 
         expect(rows).toHaveLength(1);
-        expect(rejected).toEqual([{ line: 3, reason }]);
+        expect(rejected).toEqual([{ line: 3, ...rejection }]);
       },
     );
 
@@ -153,6 +164,9 @@ describe('CVM monthly report of FIIs (D67)', () => {
         {
           line: 2,
           reason: 'Total_Necessidades_Liquidez is not a decimal: "1,5"',
+          cnpj: '97521225000125',
+          referenceDate: '2026-09-01',
+          version: 1,
         },
       ]);
     });

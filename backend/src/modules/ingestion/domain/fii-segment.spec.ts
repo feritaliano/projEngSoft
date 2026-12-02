@@ -5,6 +5,7 @@ import {
 import { Decimal } from '../../../shared/domain/decimal';
 import type { CatalogFii } from '../../reference-data/domain/fii-sector';
 import {
+  type CvmRejectedLine,
   type FiiBalanceRow,
   type FiiGeneralRow,
   parseFiiBalance,
@@ -59,10 +60,22 @@ describe('FII segment (D67)', () => {
       ['Híbrido', 'Híbrido'],
       ['Títulos e Val. Mob.', 'Híbrido'],
       ['', 'Híbrido'],
-      ['Agronegócio', 'Híbrido'],
     ])('(b)/(c) declared "%s" → %s', (declared, segment) => {
       expect(fiiSegment('ABCD11', declared, balance('100'))).toBe(segment);
     });
+
+    it.each(['Agronegócio', 'LogÃ­stica', 'Logistica'])(
+      'an unknown declared "%s" is no segment, unless the composition or a correction decides',
+      (declared) => {
+        expect(fiiSegment('ABCD11', declared, balance('100'))).toBeNull();
+        expect(fiiSegment('ABCD11', declared, balance('100', '60'))).toBe(
+          'Papel',
+        );
+        expect(fiiSegment('HGLG11', declared, balance('100'))).toBe(
+          'Logística',
+        );
+      },
+    );
 
     it('(d) corrects HGLG11 and BTLG11 to Logística and HGRU11 to Varejo, over the declared segment', () => {
       expect([...FII_SEGMENT_CORRECTIONS]).toEqual([
@@ -76,6 +89,18 @@ describe('FII segment (D67)', () => {
       expect(fiiSegment('BTLG11', 'Shoppings', balance('1'))).toBe('Logística');
       expect(fiiSegment('HGRU11', 'Outros', balance('1'))).toBe('Varejo');
     });
+
+    it.each([
+      ['zero', '0'],
+      ['negative', '-10'],
+    ])(
+      '(d) corrects with a %s total too: no composition to come before it',
+      (_case, total) => {
+        expect(
+          fiiSegment('HGLG11', 'Multicategoria', balance(total, '-20', '-20')),
+        ).toBe('Logística');
+      },
+    );
 
     it('the composition comes before the correction', () => {
       expect(fiiSegment('HGLG11', 'Logística', balance('10', '6'))).toBe(
@@ -355,6 +380,200 @@ describe('FII segment (D67)', () => {
       );
       expect(agreeing.assignments).toHaveLength(1);
       expect(agreeing.skipped).toEqual([]);
+    });
+
+    describe('synthetic reports', () => {
+      const [C1, C2, C3] = [
+        '11111111000111',
+        '22222222000122',
+        '33333333000133',
+      ];
+      const row = (
+        cnpj: string,
+        isin: string,
+        declaredSegment = 'Hotel',
+        listed = true,
+      ): FiiGeneralRow => ({
+        cnpj,
+        referenceDate: '2026-09-01',
+        version: 1,
+        isin,
+        declaredSegment,
+        listed,
+      });
+      const sums = (
+        cnpj: string,
+        total = '100',
+        paper = '0',
+      ): FiiBalanceRow => ({
+        cnpj,
+        referenceDate: '2026-09-01',
+        version: 1,
+        ...balance(total, paper),
+      });
+      const allSums = [sums(C1), sums(C2), sums(C3)];
+
+      it('skips a FII of unknown Segmento_Atuacao (it keeps its sector), lists the distinct values, and lets the composition decide first', () => {
+        const { assignments, skipped, unknownSegments } = classifyFiis(
+          [
+            fii('AAAA11', 'BRAAAACTF000'),
+            fii('BBBB11', 'BRBBBBCTF000'),
+            fii('CCCC11', 'BRCCCCCTF000'),
+          ],
+          [
+            row(C1, 'BRAAAACTF000', 'Agronegócio'),
+            row(C2, 'BRBBBBCTF000', 'Agronegócio'),
+            row(C3, 'BRCCCCCTF000', 'Infraestrutura'),
+          ],
+          [sums(C1), sums(C2), sums(C3, '100', '60')],
+        );
+
+        expect(assignments).toEqual([
+          { issuerId: 'issuer-CCCC11', segment: 'Papel', cnpj: C3 },
+        ]);
+        expect(skipped).toEqual([
+          { ticker: 'AAAA11', reason: 'UNKNOWN_SEGMENT' },
+          { ticker: 'BBBB11', reason: 'UNKNOWN_SEGMENT' },
+        ]);
+        expect(unknownSegments).toEqual(['Agronegócio']);
+      });
+
+      describe('issuer with a CNPJ', () => {
+        it('tries the root when the only exact candidate is of another CNPJ, and finds its fund there', () => {
+          const { assignments, skipped, linkedByRoot } = classifyFiis(
+            [fii('AAAA11', 'BRAAAACTF000', C2)],
+            [row(C1, 'BRAAAACTF000'), row(C2, 'BRAAAAR01M10')],
+            allSums,
+          );
+
+          expect(skipped).toEqual([]);
+          expect(assignments).toEqual([
+            { issuerId: 'issuer-AAAA11', segment: 'Hotel', cnpj: C2 },
+          ]);
+          expect(linkedByRoot).toEqual(['AAAA11']);
+        });
+
+        it('skips as CNPJ_MISMATCH when no fund of the root is of its CNPJ either, and as NO_REPORT without any', () => {
+          const { assignments, skipped } = classifyFiis(
+            [
+              fii('AAAA11', 'BRAAAACTF000', C3),
+              fii('BBBB11', 'BRBBBBCTF000', C3),
+              fii('CCCC11', 'BRCCCCCTF000', C3),
+            ],
+            [row(C1, 'BRAAAAR01M10'), row(C2, 'BRBBBBCTF000')],
+            allSums,
+          );
+
+          expect(assignments).toEqual([]);
+          expect(skipped).toEqual([
+            { ticker: 'AAAA11', reason: 'CNPJ_MISMATCH' },
+            { ticker: 'BBBB11', reason: 'CNPJ_MISMATCH' },
+            { ticker: 'CCCC11', reason: 'NO_REPORT' },
+          ]);
+        });
+      });
+
+      it('skips as AMBIGUOUS_ISIN more than one candidate when none is listed', () => {
+        const { assignments, skipped } = classifyFiis(
+          [fii('AAAA11', 'BRAAAACTF000')],
+          [
+            row(C1, 'BRAAAACTF000', 'Hotel', false),
+            row(C2, 'BRAAAACTF000', 'Hotel', false),
+          ],
+          allSums,
+        );
+
+        expect(assignments).toEqual([]);
+        expect(skipped).toEqual([
+          { ticker: 'AAAA11', reason: 'AMBIGUOUS_ISIN' },
+        ]);
+      });
+
+      describe('issuer with three tickers: none goes missing', () => {
+        const tickers = [
+          fii('AAAA11', 'BRAAAACTF000', null, 'one'),
+          fii('AAAA12', 'BRAAAAR01M10', null, 'one'),
+          fii('AAAA13', 'BRAAAAR02M19', null, 'one'),
+        ];
+
+        it('lists every ticker linked by the root', () => {
+          const { assignments, linkedByRoot } = classifyFiis(
+            tickers,
+            [row(C1, 'BRAAAACTF000')],
+            allSums,
+          );
+
+          expect(assignments).toEqual([
+            { issuerId: 'one', segment: 'Hotel', cnpj: C1 },
+          ]);
+          expect(linkedByRoot).toEqual(['AAAA12', 'AAAA13']);
+        });
+
+        it('skips every ticker of an issuer in conflict', () => {
+          const { assignments, skipped, linkedByRoot } = classifyFiis(
+            [...tickers, fii('BBBB11', 'BRBBBBCTF000', null, 'one')],
+            [row(C1, 'BRAAAACTF000'), row(C2, 'BRBBBBCTF000')],
+            allSums,
+          );
+
+          expect(assignments).toEqual([]);
+          expect(linkedByRoot).toEqual([]);
+          expect(skipped).toEqual(
+            ['BBBB11', 'AAAA11', 'AAAA12', 'AAAA13'].map((ticker) => ({
+              ticker,
+              reason: 'ISSUER_CONFLICT',
+            })),
+          );
+        });
+      });
+
+      describe('rejected lines of the fund', () => {
+        const classify = (rejected: Omit<CvmRejectedLine, 'reason'>) =>
+          classifyFiis(
+            [fii('AAAA11', 'BRAAAACTF000')],
+            [row(C1, 'BRAAAACTF000')],
+            allSums,
+            [{ reason: 'some reason', ...rejected }],
+          );
+
+        it.each([
+          ['of a later month', { referenceDate: '2026-10-01' }],
+          [
+            'of the same month, version unknown',
+            { referenceDate: '2026-09-01' },
+          ],
+          [
+            'of the same month, a later version',
+            { referenceDate: '2026-09-01', version: 2 },
+          ],
+        ])(
+          'skips the FII as REJECTED_REPORT for a rejected line %s: it may be the latest report',
+          (_case, when) => {
+            const { assignments, skipped } = classify({
+              line: 9,
+              cnpj: C1,
+              ...when,
+            });
+
+            expect(assignments).toEqual([]);
+            expect(skipped).toEqual([
+              { ticker: 'AAAA11', reason: 'REJECTED_REPORT' },
+            ]);
+          },
+        );
+
+        it.each([
+          ['of an earlier month', { cnpj: C1, referenceDate: '2026-08-01' }],
+          [
+            'of the same month, an earlier version',
+            { cnpj: C1, referenceDate: '2026-09-01', version: 0 },
+          ],
+          ['of another fund', { cnpj: C2, referenceDate: '2026-10-01' }],
+          ['without a readable fund', {}],
+        ])('classifies it despite a rejected line %s', (_case, line) => {
+          expect(classify({ line: 9, ...line }).assignments).toHaveLength(1);
+        });
+      });
     });
   });
 });

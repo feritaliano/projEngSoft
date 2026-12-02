@@ -1,4 +1,4 @@
-import type { INestApplicationContext } from '@nestjs/common';
+import { type INestApplicationContext, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,11 +11,12 @@ import { IngestFiiSegments } from '../src/modules/ingestion/application/ingest-f
 import { LoadCatalog } from '../src/modules/ingestion/application/load-catalog.use-case';
 import { MarketSources } from '../src/modules/ingestion/domain/ingestion-run';
 import { IngestionModule } from '../src/modules/ingestion/ingestion.module';
+import { FiiSectorWriter } from '../src/modules/reference-data/domain/fii-sector';
+import { Clock } from '../src/shared/domain/clock';
 import { LocalDate } from '../src/shared/domain/local-date';
 import { LoggingModule } from '../src/shared/infrastructure/logging/logging.module';
 import { PrismaModule } from '../src/shared/infrastructure/prisma/prisma.module';
 import { PrismaService } from '../src/shared/infrastructure/prisma/prisma.service';
-import { SystemClock } from '../src/shared/infrastructure/system-clock';
 import {
   COTAHIST_SAMPLE,
   INSTRUMENTS_SAMPLE,
@@ -27,6 +28,7 @@ import {
   cvmFiiZip,
   cvmLine,
 } from './factories/cvm-fii-files.factory';
+import { createIssuer } from './factories/catalog.factory';
 import { FakeMarketSources } from './fakes/ingestion-fakes';
 import { truncateAllTables } from './utils/database';
 import { runSqlFile } from './utils/sql-file';
@@ -34,6 +36,7 @@ import { runSqlFile } from './utils/sql-file';
 const SEED = 'database/sql/inserts.sql';
 const DAY = LocalDate.parse('2026-11-30');
 const HGBS = '08.431.747/0001-06';
+const HGBS_CNPJ = '08431747000106';
 /** Saúde, a B3 sector of the seed. */
 const B3_SECTOR_ID = '00000000-0000-0000-0000-000000000333';
 const SEED_FII_SEGMENTS = [
@@ -252,7 +255,12 @@ describe('FII segments from the CVM monthly report (integration, D67)', () => {
   });
 
   describe('after a catalog load (ingest:catalog)', () => {
-    const today = new SystemClock().today();
+    // A fixed day, not the system clock: the runs are found by the day they started on (São Paulo), so the run is
+    // pinned to it below; the test neither turns to January nor crosses midnight.
+    const clock = new (class extends Clock {
+      now = () => new Date('2026-11-30T15:00:00Z');
+    })();
+    const today = clock.today();
     const load = () =>
       app.get(LoadCatalog).execute(INSTRUMENTS_SAMPLE, COTAHIST_SAMPLE);
 
@@ -260,15 +268,14 @@ describe('FII segments from the CVM monthly report (integration, D67)', () => {
 
     it('classifies the new FII from the file a run of today left in the bronze zone, without downloading', async () => {
       await ingest.daily(today);
+      await prisma.$executeRaw`
+        UPDATE ops.ingestion_runs SET started_at = ${clock.now()} WHERE source = 'CVM_FII_MONTHLY'`;
       sources.calls.length = 0;
       await load();
 
       const outcome = await ingest.afterCatalogLoad(today);
 
-      // In January the run needs the previous year too, so it downloads (afterCatalogLoad).
-      expect(sources.calls.length === 0).toBe(
-        today.toString().slice(5, 7) !== '01',
-      );
+      expect(sources.calls).toEqual([]);
       expect(outcome).toMatchObject({ status: 'SUCCEEDED', rowsWritten: 1 });
       expect((await issuerOf('HGBS11')).segment).toBe('Shoppings');
     });
@@ -298,6 +305,55 @@ describe('FII segments from the CVM monthly report (integration, D67)', () => {
     });
   });
 
+  describe('PrismaFiiSectorWriter: the CNPJ of the report', () => {
+    const issuersWithCnpj = async () =>
+      (
+        await prisma.$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS count FROM issuers WHERE cnpj IS NOT NULL`
+      )[0].count;
+
+    it('leaves out a CNPJ another issuer already has: the FII still gets its segment and the run SUCCEEDED', async () => {
+      await app.get(LoadCatalog).execute(INSTRUMENTS_SAMPLE, COTAHIST_SAMPLE);
+      const other = await prisma.issuer.create({
+        data: { name: 'Outro emissor', kind: 'FUND', cnpj: HGBS_CNPJ },
+      });
+      const before = await issuersWithCnpj();
+      const log = jest.spyOn(Logger.prototype, 'log');
+
+      const outcome = await ingest.daily(DAY);
+
+      expect(outcome.status).toBe('SUCCEEDED');
+      expect(await issuerOf('HGBS11')).toMatchObject({
+        segment: 'Shoppings',
+        cnpj: null,
+      });
+      expect(
+        await prisma.issuer.findUniqueOrThrow({ where: { id: other.id } }),
+      ).toMatchObject({ cnpj: HGBS_CNPJ });
+      // cnpjsWritten counts exactly the issuers that got a CNPJ, HGBS11's not among them.
+      const [summary] = log.mock.calls.find(
+        ([, message]) => message === 'FII segments',
+      ) as [{ cnpjsWritten: number }, string];
+      expect(summary.cnpjsWritten).toBe((await issuersWithCnpj()) - before);
+      log.mockRestore();
+    });
+
+    it('gives the CNPJ to one issuer only when two are linked to the same fund, without breaking the UNIQUE', async () => {
+      const [a, b] = [
+        await createIssuer(prisma, { kind: 'FUND' }),
+        await createIssuer(prisma, { kind: 'FUND' }),
+      ];
+
+      const result = await app.get(FiiSectorWriter).assign([
+        { issuerId: a.id, segment: 'Hotel', cnpj: HGBS_CNPJ },
+        { issuerId: b.id, segment: 'Hotel', cnpj: HGBS_CNPJ },
+      ]);
+
+      expect(result).toEqual({ sectorsWritten: 2, cnpjsWritten: 1 });
+      expect(await prisma.issuer.count({ where: { cnpj: HGBS_CNPJ } })).toBe(1);
+    });
+  });
+
   it('without the seed, creates "Fundos Imobiliários" and the segment', async () => {
     await app.get(LoadCatalog).execute(INSTRUMENTS_SAMPLE, COTAHIST_SAMPLE);
 
@@ -312,5 +368,23 @@ describe('FII segments from the CVM monthly report (integration, D67)', () => {
     const parents = await prisma.$queryRaw<{ count: number }[]>`
       SELECT count(*)::int AS count FROM sectors WHERE parent_id IS NULL AND name = 'Fundos Imobiliários'`;
     expect(parents).toEqual([{ count: 1 }]);
+  });
+
+  // Last: the seed after the D67 step, which created "Fundos Imobiliários" and its segments with random ids.
+  it('runs the seed after the segments step without error, with one parent and the seed FIIs in their segments', async () => {
+    await app.get(LoadCatalog).execute(INSTRUMENTS_SAMPLE, COTAHIST_SAMPLE);
+    expect((await ingest.daily(DAY)).status).toBe('SUCCEEDED');
+
+    await runSqlFile(SEED);
+
+    const parents = await prisma.$queryRaw<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM sectors WHERE parent_id IS NULL AND name = 'Fundos Imobiliários'`;
+    expect(parents).toEqual([{ count: 1 }]);
+    for (const [ticker, segment] of SEED_FII_SEGMENTS) {
+      expect([ticker, await issuerOf(ticker)]).toEqual([
+        ticker,
+        expect.objectContaining({ segment, parent: 'Fundos Imobiliários' }),
+      ]);
+    }
   });
 });

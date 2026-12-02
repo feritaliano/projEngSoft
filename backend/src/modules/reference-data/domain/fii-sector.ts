@@ -1,19 +1,22 @@
 /** First level of the FII segments in sectors (D67); each segment is a child of it, found by (parent, name). */
 export const FII_SECTOR_PARENT = 'Fundos Imobiliários';
 
-/** The segments of D67, with the names of the seed. */
-export type FiiSegment =
-  | 'Papel'
-  | 'FOF'
-  | 'Logística'
-  | 'Shoppings'
-  | 'Varejo'
-  | 'Lajes Corporativas'
-  | 'Residencial'
-  | 'Hospital'
-  | 'Hotel'
-  | 'Educacional'
-  | 'Híbrido';
+/** The segments of D67, with the names of the seed (children of FII_SECTOR_PARENT in sectors). */
+export const FII_SEGMENTS = [
+  'Papel',
+  'FOF',
+  'Logística',
+  'Shoppings',
+  'Varejo',
+  'Lajes Corporativas',
+  'Residencial',
+  'Hospital',
+  'Hotel',
+  'Educacional',
+  'Híbrido',
+] as const;
+
+export type FiiSegment = (typeof FII_SEGMENTS)[number];
 
 /** A FII of the catalog with an ISIN, and its issuer. */
 export interface CatalogFii {

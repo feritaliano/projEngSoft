@@ -107,39 +107,67 @@ export class IngestFiiSegments {
   private async load(files: readonly YearFile[]): Promise<Loaded> {
     const general: FiiGeneralRow[] = [];
     const balances: FiiBalanceRow[] = [];
-    const rejected: CvmRejectedLine[] = [];
+    const rejected: (CvmRejectedLine & { file: string })[] = [];
+    const inFile = (file: string) => (r: CvmRejectedLine) => ({ file, ...r });
     for (const { year, file } of files) {
-      const g = parseFiiGeneral(
-        await this.raw.zipEntryText(file, `inf_mensal_fii_geral_${year}.csv`),
-      );
-      const b = parseFiiBalance(
-        await this.raw.zipEntryText(
-          file,
-          `inf_mensal_fii_ativo_passivo_${year}.csv`,
-        ),
-      );
+      const generalName = `inf_mensal_fii_geral_${year}.csv`;
+      const balanceName = `inf_mensal_fii_ativo_passivo_${year}.csv`;
+      const g = parseFiiGeneral(await this.raw.zipEntryText(file, generalName));
+      const b = parseFiiBalance(await this.raw.zipEntryText(file, balanceName));
       general.push(...g.rows);
       balances.push(...b.rows);
-      rejected.push(...g.rejected, ...b.rejected);
-    }
-    if (general.length === 0) {
-      // A renamed column of values would otherwise end as a successful load of nothing.
-      throw new SourceFileError(
-        'The CVM monthly report of FIIs has no valid line: check the CVM layout',
+      rejected.push(
+        ...g.rejected.map(inFile(generalName)),
+        ...b.rejected.map(inFile(balanceName)),
       );
     }
-    const { assignments, skipped, linkedByRoot } = classifyFiis(
-      await this.writer.catalogFiis(),
-      general,
-      balances,
-    );
-    const { sectorsWritten, cnpjsWritten } =
-      await this.writer.assign(assignments);
+    this.logRejected(rejected);
+    // A renamed column of values would otherwise end as a successful load of nothing.
+    if (!general.some((row) => row.isin !== null)) {
+      throw new SourceFileError(
+        'The CVM general report of FIIs has no line with a valid ISIN: check the CVM layout',
+      );
+    }
+    if (balances.length === 0) {
+      throw new SourceFileError(
+        'The CVM balance report of FIIs has no valid line: check the CVM layout',
+      );
+    }
+    const catalog = await this.writer.catalogFiis();
+    const { assignments, skipped, linkedByRoot, unknownSegments } =
+      classifyFiis(catalog, general, balances, rejected);
 
     const byReason = new Map<string, string[]>();
     for (const { ticker, reason } of skipped) {
       byReason.set(reason, [...(byReason.get(reason) ?? []), ticker]);
     }
+    const skippedLog = Object.fromEntries(
+      [...byReason].map(([reason, tickers]) => [
+        reason,
+        {
+          count: tickers.length,
+          examples: tickers.slice(0, EXAMPLES_PER_REASON),
+        },
+      ]),
+    );
+    if (unknownSegments.length > 0) {
+      this.logger.warn(
+        { values: unknownSegments, fiis: skippedLog.UNKNOWN_SEGMENT },
+        'Segmento_Atuacao unknown to D67: those FIIs keep their sector; map the value in fii-segment.ts',
+      );
+    }
+    if (catalog.length > 0 && assignments.length === 0) {
+      throw new SourceFileError(
+        `No FII of the catalog (${catalog.length}) was classified: ${JSON.stringify(
+          Object.fromEntries(
+            [...byReason].map(([reason, tickers]) => [reason, tickers.length]),
+          ),
+        )}; check the CVM files`,
+      );
+    }
+    const { sectorsWritten, cnpjsWritten } =
+      await this.writer.assign(assignments);
+
     this.logger.log(
       {
         classified: assignments.length,
@@ -151,15 +179,7 @@ export class IngestFiiSegments {
         sectorsWritten,
         cnpjsWritten,
         rejectedLines: rejected.length,
-        skipped: Object.fromEntries(
-          [...byReason].map(([reason, tickers]) => [
-            reason,
-            {
-              count: tickers.length,
-              examples: tickers.slice(0, EXAMPLES_PER_REASON),
-            },
-          ]),
-        ),
+        skipped: skippedLog,
       },
       'FII segments',
     );
@@ -174,5 +194,36 @@ export class IngestFiiSegments {
       rowsWritten: sectorsWritten,
       rowsRejected: rejected.length,
     };
+  }
+
+  /** Rejected lines by reason, with examples (file:line:CNPJ), as ingest:catalog logs them. */
+  private logRejected(
+    rejected: readonly (CvmRejectedLine & { file: string })[],
+  ) {
+    const byReason = new Map<string, string[]>();
+    for (const { file, line, reason, cnpj } of rejected) {
+      byReason.set(reason, [
+        ...(byReason.get(reason) ?? []),
+        `${file}:${line}:${cnpj ?? '?'}`,
+      ]);
+    }
+    // A shifted layout gives a reason per value: at most EXAMPLES_PER_REASON reasons, the most frequent.
+    const reasons = [...byReason].sort((a, b) => b[1].length - a[1].length);
+    for (const [reason, lines] of reasons.slice(0, EXAMPLES_PER_REASON)) {
+      this.logger.warn(
+        {
+          reason,
+          count: lines.length,
+          examples: lines.slice(0, EXAMPLES_PER_REASON),
+        },
+        'CVM lines rejected',
+      );
+    }
+    if (reasons.length > EXAMPLES_PER_REASON) {
+      this.logger.warn(
+        { reasons: reasons.length, logged: EXAMPLES_PER_REASON },
+        'CVM lines rejected: more reasons than logged',
+      );
+    }
   }
 }

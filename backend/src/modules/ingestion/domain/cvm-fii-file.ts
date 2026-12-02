@@ -1,4 +1,5 @@
 import { Decimal } from '../../../shared/domain/decimal';
+import { LocalDate } from '../../../shared/domain/local-date';
 import { SourceFileError } from './instruments-file';
 
 /** One monthly report of a fund (class) in the CVM files: CNPJ, month and version. */
@@ -34,6 +35,11 @@ export interface CvmRejectedLine {
   /** 1-based line of the file. */
   readonly line: number;
   readonly reason: string;
+  /** CNPJ (14 digits) and Data_Referencia of the line when both are readable: it may be the latest report of a fund. */
+  readonly cnpj?: string;
+  readonly referenceDate?: string;
+  /** Versao, when readable too. */
+  readonly version?: number;
 }
 
 export interface CvmFile<T> {
@@ -59,12 +65,22 @@ const FOF = ['FII'] as const;
 const KEY = ['CNPJ_Fundo_Classe', 'Data_Referencia', 'Versao'] as const;
 
 const CNPJ = /^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VERSION = /^\d+$/;
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/;
 
 type Field = (column: string) => string;
+
+/** A real YYYY-MM-DD date (2026-02-30 is not). */
+function isDate(value: string): boolean {
+  try {
+    LocalDate.parse(value);
+    return true;
+  } catch {
+    // LocalDate.parse throws only InvalidValueError: not a date, or not a real one.
+    return false;
+  }
+}
 
 /**
  * Reads a CSV of the CVM (";", no quotes, header on the first line). A line with another number of fields or an invalid
@@ -89,29 +105,42 @@ function readCsv<T>(
   for (const [i, line] of lines.entries()) {
     if (line === '') continue;
     const values = line.split(';');
-    const row =
-      values.length === header.length
-        ? toRowOf(values)
-        : `${values.length} fields; the header has ${header.length}`;
-    if (typeof row === 'string') rejected.push({ line: i + 2, reason: row });
-    else rows.push(row);
-  }
-  return { rows, rejected };
-
-  function toRowOf(values: string[]): T | string {
-    const field: Field = (column) => values[header.indexOf(column)];
+    const field: Field = (column) => values[header.indexOf(column)] ?? '';
     const [cnpj, referenceDate, version] = KEY.map(field);
-    if (!CNPJ.test(cnpj)) return `invalid CNPJ "${cnpj}"`;
-    if (!DATE.test(referenceDate))
-      return `invalid Data_Referencia "${referenceDate}"`;
-    if (!VERSION.test(version)) return `invalid Versao "${version}"`;
+    const validCnpj = CNPJ.test(cnpj);
+    const validDate = isDate(referenceDate);
+    const validVersion = VERSION.test(version);
     const key = {
       cnpj: cnpj.replace(/\D/g, ''),
       referenceDate,
       version: Number(version),
     };
-    return toRow(key, field);
+    const row =
+      values.length !== header.length
+        ? `${values.length} fields; the header has ${header.length}`
+        : !validCnpj
+          ? `invalid CNPJ "${cnpj}"`
+          : !validDate
+            ? `invalid Data_Referencia "${referenceDate}"`
+            : !validVersion
+              ? `invalid Versao "${version}"`
+              : toRow(key, field);
+    if (typeof row !== 'string') {
+      rows.push(row);
+      continue;
+    }
+    rejected.push({
+      line: i + 2,
+      reason: row,
+      ...(validCnpj &&
+        validDate && {
+          cnpj: key.cnpj,
+          referenceDate,
+          ...(validVersion && { version: key.version }),
+        }),
+    });
   }
+  return { rows, rejected };
 }
 
 /** inf_mensal_fii_geral_<year>.csv (Latin-1 decoded). */

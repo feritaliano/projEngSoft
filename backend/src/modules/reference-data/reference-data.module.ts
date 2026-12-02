@@ -16,10 +16,11 @@ import {
 } from './presentation/reference-data.controller';
 
 /**
- * Catalog (arquitetura 7.2). Read-only for the API in S1: sectors and brokers come from the seed; issuers and assets
- * from the seed and the B3 catalog load (K5, through CatalogWriter); the FII segment of issuers from the CVM monthly
- * report (D67, through FiiSectorWriter). Other modules read it only through AssetDirectory,
- * BrokerDirectory and GetAsset (the asset page, C2 and C3).
+ * Catalog (arquitetura 7.2). Read-only for the API in S1: brokers come from the seed; sectors from the seed, plus
+ * "Fundos Imobiliários" and the FII segments FiiSectorWriter creates when first needed (D67); issuers and assets from
+ * the seed and the B3 catalog load (K5, through CatalogWriter); the FII segment of issuers from the CVM monthly report
+ * (D67, through FiiSectorWriter). Other modules read it only through AssetDirectory, BrokerDirectory and GetAsset (the
+ * asset page, C2 and C3).
  */
 @Module({
   controllers: [AssetsController, BrokersController],

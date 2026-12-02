@@ -42,6 +42,7 @@ describe('IngestFiiSegments (D67, fakes)', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     sources = new FakeMarketSources();
     raw = new InMemoryRawFiles();
     runs = new InMemoryIngestionRuns();
@@ -199,6 +200,92 @@ describe('IngestFiiSegments (D67, fakes)', () => {
       rowsRead: 67,
       rowsRejected: 1,
     });
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      {
+        reason: '2 fields; the header has 37',
+        count: 1,
+        examples: ['inf_mensal_fii_geral_2026.csv:35:?'],
+      },
+      'CVM lines rejected',
+    );
+  });
+
+  it('skips a FII whose latest report line was rejected instead of classifying it by an older one', async () => {
+    writer.fiis.push({
+      ticker: 'VISC11',
+      isin: 'BRVISCCTF005',
+      issuerId: 'visc',
+      issuerCnpj: null,
+    });
+    const latest = cvmLine(CVM_GENERAL_2026, HGBS, '2026-09-01');
+    sources.answers.set(
+      'cvm-fii:2026',
+      zipDownload(
+        2026,
+        cvmFiiZip(
+          2026,
+          CVM_GENERAL_2026.replace(latest, `${latest};extra`),
+          CVM_BALANCE_2026,
+        ),
+      ),
+    );
+
+    const outcome = await ingest.daily(day('2026-11-30'));
+
+    expect(outcome.status).toBe('SUCCEEDED');
+    expect(writer.assigned).toEqual([
+      [expect.objectContaining({ issuerId: 'visc' })],
+    ]);
+    expect(Logger.prototype.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skipped: {
+          NO_REPORT: { count: 1, examples: ['NONE11'] },
+          REJECTED_REPORT: { count: 1, examples: ['HGBS11'] },
+        },
+      }),
+      'FII segments',
+    );
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        examples: [
+          expect.stringMatching(
+            /^inf_mensal_fii_geral_2026\.csv:\d+:08431747000106$/,
+          ),
+        ],
+      }),
+      'CVM lines rejected',
+    );
+  });
+
+  it('warns the distinct unknown Segmento_Atuacao values and keeps those FIIs out', async () => {
+    writer.fiis.push({
+      ticker: 'VISC11',
+      isin: 'BRVISCCTF005',
+      issuerId: 'visc',
+      issuerCnpj: null,
+    });
+    sources.answers.set(
+      'cvm-fii:2026',
+      zipDownload(
+        2026,
+        cvmFiiZip(
+          2026,
+          CVM_GENERAL_2026.replaceAll(';Shoppings;', ';Shopping Centers;'),
+          CVM_BALANCE_2026,
+        ),
+      ),
+    );
+
+    const outcome = await ingest.daily(day('2026-11-30'));
+
+    expect(outcome.status).toBe('FAILED');
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      {
+        values: ['Shopping Centers'],
+        fiis: { count: 2, examples: ['HGBS11', 'VISC11'] },
+      },
+      expect.stringContaining('Segmento_Atuacao unknown to D67'),
+    );
   });
 
   describe('afterCatalogLoad (ingest:catalog)', () => {
@@ -241,13 +328,85 @@ describe('IngestFiiSegments (D67, fakes)', () => {
       expect(outcome.status).toBe('SUCCEEDED');
       expect(sources.calls.length).toBeGreaterThan(0);
     });
+
+    it('in January downloads the new year and the previous one', async () => {
+      sources.answers.set('cvm-fii:2027', zipDownload(2027, excerptOf(2027)));
+
+      const outcome = await ingest.afterCatalogLoad(day('2027-01-04'));
+
+      expect(sources.calls).toEqual(['cvm-fii:2027', 'cvm-fii:2026']);
+      expect(outcome.status).toBe('SUCCEEDED');
+    });
+
+    it('downloads as the daily run when the bronze name of the run of the day is not of the pattern', async () => {
+      const runId = await runs.start('CVM_FII_MONTHLY');
+      await runs.finish(runId, {
+        status: 'SUCCEEDED',
+        file: {
+          path: 'other.zip',
+          name: 'cvm-fii/2026/other.zip',
+          sha256: 'x',
+        },
+        referenceDate: day('2026-09-01'),
+        rowsRead: 1,
+        rowsWritten: 0,
+        rowsRejected: 0,
+      });
+
+      const outcome = await ingest.afterCatalogLoad(day('2026-11-30'));
+
+      expect(sources.calls).toEqual(['cvm-fii:2026']);
+      expect(outcome.status).toBe('SUCCEEDED');
+    });
+
+    it('never reuses the file of a FAILED run of the day', async () => {
+      sources.answers.set(
+        'cvm-fii:2026',
+        zipDownload(2026, cvmFiiZip(2026, cvmCsv(CVM_GENERAL_2026, []))),
+      );
+      const failed = await ingest.daily(day('2026-11-30'));
+      sources.answers.set('cvm-fii:2026', zipDownload(2026));
+
+      const outcome = await ingest.afterCatalogLoad(day('2026-11-30'));
+
+      expect(failed.status).toBe('FAILED');
+      expect(sources.calls).toEqual(['cvm-fii:2026', 'cvm-fii:2026']);
+      expect(outcome).toMatchObject({ status: 'SUCCEEDED', rowsWritten: 1 });
+    });
   });
 
   it.each([
     [
       'without any valid line',
       zipDownload(2026, cvmFiiZip(2026, cvmCsv(CVM_GENERAL_2026, []))),
-      'has no valid line',
+      'general report of FIIs has no line with a valid ISIN',
+    ],
+    [
+      'whose ISINs are all invalid',
+      zipDownload(
+        2026,
+        cvmFiiZip(2026, CVM_GENERAL_2026.replaceAll(';BR', ';XX!')),
+      ),
+      'general report of FIIs has no line with a valid ISIN',
+    ],
+    [
+      'without any valid balance line',
+      zipDownload(
+        2026,
+        cvmFiiZip(2026, CVM_GENERAL_2026, cvmCsv(CVM_BALANCE_2026, [])),
+      ),
+      'balance report of FIIs has no valid line',
+    ],
+    [
+      'that classifies no FII of the catalog',
+      zipDownload(
+        2026,
+        cvmFiiZip(
+          2026,
+          CVM_GENERAL_2026.replaceAll('BRHGBSCTF000', 'BRZZZZCTF000'),
+        ),
+      ),
+      'No FII of the catalog (2) was classified: {"NO_REPORT":2}',
     ],
     [
       'without the general file',
