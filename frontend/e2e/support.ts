@@ -21,13 +21,16 @@ export const openLongoPrazo = async (page: Page) => {
 export const tabs = (page: Page) => page.getByRole('navigation', { name: 'Seções da carteira' });
 
 /**
- * Opens the data table of both charts of the Detail (S1+), once both are drawn. An open toggle is renamed "Ocultar
- * tabela de dados", so the first one left is clicked each time.
+ * Opens the data table of both charts of the Detail (S1+), once both are drawn. Each toggle is clicked once and its
+ * label must turn "Ocultar tabela de dados" before the next: counting "Ver…" right after a click raced the rename.
  */
 export const openDataTables = async (page: Page) => {
-  const toggles = page.getByRole('button', { name: 'Ver tabela de dados' });
+  const toggles = page.getByRole('button', { name: /^(Ver|Ocultar) tabela de dados$/ });
   await expect(toggles).toHaveCount(2);
-  while (await toggles.count()) await toggles.first().click();
+  for (const toggle of await toggles.all()) {
+    await toggle.click();
+    await expect(toggle).toHaveText(/Ocultar tabela de dados/);
+  }
 };
 
 /** WCAG 2.1 AA violations of serious or critical impact (handoff U5). */
