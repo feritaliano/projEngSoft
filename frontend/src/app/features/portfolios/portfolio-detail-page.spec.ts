@@ -104,10 +104,16 @@ const POSITIONS: Position[] = [
   { ...position('WEGE3', 'WEGE3', 'STOCK', '0', null, null, '412.8'), sales: WEGE3_SALES },
 ];
 /** D66c: titles, the Ativo cell and the values centered, so each value sits under its title. */
+/** D66c: every column centered, title and values, except Ativo, on the left. */
 const expectCentered = (table: Element) => {
-  const cells = table.querySelectorAll('thead th, tbody th[scope="row"], tbody td');
   expect(table.querySelectorAll('tbody td').length).toBeGreaterThan(0);
-  for (const cell of cells) {
+  const asset = table.querySelectorAll('thead th:first-child, tbody th[scope="row"]');
+  expect(asset.length).toBeGreaterThan(1);
+  for (const cell of asset) {
+    expect(cell.className).toContain('text-left');
+    expect(cell.className).not.toMatch(/text-(center|right)/);
+  }
+  for (const cell of table.querySelectorAll('thead th:not(:first-child), tbody td')) {
     expect(cell.className).toContain('text-center');
     expect(cell.className).not.toMatch(/text-(left|right)/);
   }
