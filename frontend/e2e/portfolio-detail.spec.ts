@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import {
+  decimal,
   expectExplainers,
   expectNoExplainers,
   explainers,
-  decimal,
   kpi,
   money,
   openLongoPrazo,

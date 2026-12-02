@@ -229,11 +229,9 @@ export function positionLine(
 ): PositionLine | null {
   let lastBuy: BuyStep | undefined;
   const sellSteps: SellStep[] = [];
-  const sales: DerivedValueInput[] = [];
   for (const step of steps) {
     if (step.realizedProfit !== null) {
       sellSteps.push(step);
-      sales.push(saleInput(step, context));
     } else if (step.item.kind === 'operation') {
       // A non-realizing step whose item is an operation is a buy; TS narrows the item, not the step.
       lastBuy = step as BuyStep;
@@ -248,7 +246,7 @@ export function positionLine(
   const realizedProfit = derived(
     'POSITION_REALIZED_PROFIT',
     position.realizedProfit,
-    sales,
+    sellSteps.map((step) => saleInput(step, context)),
     context.asOf,
   );
   if (position.quantity.isZero()) {
