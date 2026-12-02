@@ -89,6 +89,15 @@ export const expectNoExplainers = async (scope: Locator, ...labels: string[]) =>
   for (const label of labels) await expect(explainer(scope, label)).toHaveCount(0);
 };
 
+/** The ⓘ of the equity in the Patrimônio block of the Detail, above the chart (D66b: the Total row is gone). */
+export const equityExplainer = (page: Page) =>
+  explainer(
+    page
+      .locator('app-market-block')
+      .filter({ has: page.getByRole('heading', { name: 'Patrimônio', exact: true, level: 2 }) }),
+    'Patrimônio',
+  );
+
 export const positionRow = (page: Page, table: string, asset: string | RegExp) =>
   page.getByRole('table', { name: table }).getByRole('row').filter({ hasText: asset });
 

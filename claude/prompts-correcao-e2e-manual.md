@@ -31,7 +31,7 @@ Faça:
 3. Detalhe da carteira (D66 e D68b). Refaça os frames do Resumo (claro, escuro, mobile, carregando):
    - Cartões do topo, nesta ordem: Patrimônio total (valor de mercado, com "Valor investido" embaixo), Lucro total (com sinal e tom, e embaixo "Variação" e "Lucro realizado", lado a lado a partir de 768 px e empilhados no mobile), Rentabilidade total, Rentabilidade 12 meses e Ativos em carteira.
    - Nenhum cartão do topo tem "Como foi calculado".
-   - Tabela "Posições por classe", inclusive as encerradas e os cartões mobile: sem ⓘ em Preço médio, Custo total, Lucro realizado e Valor de mercado. Continuam com ⓘ: Variação s/ PM, % da carteira e a linha Total. Os títulos das colunas ficam centralizados e as células mantêm o alinhamento.
+   - Tabela "Posições por classe", inclusive as encerradas e os cartões mobile: sem ⓘ em Preço médio, Custo total, Lucro realizado e Valor de mercado. Continuam com ⓘ: Variação s/ PM e % da carteira. A linha Total sai da tabela. Os títulos das colunas ficam centralizados e as células mantêm o alinhamento.
    - Cartões Patrimônio e Rentabilidade acumulada:
      - com as duas tabelas de dados fechadas ou as duas abertas, os dois cartões têm a mesma altura;
      - com só uma aberta, só ela cresce, e o fundo da página aparece abaixo da outra.

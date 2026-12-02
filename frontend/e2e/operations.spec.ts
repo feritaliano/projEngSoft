@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import {
+  equityExplainer,
   expectExplainers,
   expectNoExplainers,
   explainers,
@@ -232,10 +233,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     await openLongoPrazo(page);
-    // The equity of the Total row: the indicators have no "Como foi calculado" since D66a.
-    await positionRow(page, 'Posições abertas, agrupadas por classe', /^\s*Total/)
-      .getByRole('button', { name: 'Como foi calculado: Patrimônio' })
-      .click();
+    // The equity of the Patrimônio block: the indicators have no "Como foi calculado" since D66a.
+    await equityExplainer(page).click();
     const panel = page.getByRole('dialog', { name: 'Como foi calculado' });
     await expect(panel).toContainText('PETR4');
     // After the 200 ms fade-in: mid-fade, axe measures blended colors (4.4:1 seen in CI on #52).

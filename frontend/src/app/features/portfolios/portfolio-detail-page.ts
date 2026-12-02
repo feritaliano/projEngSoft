@@ -488,28 +488,6 @@ interface Detail {
                           }
                         </tbody>
                       }
-                      <tfoot>
-                        <tr class="border-t border-default bg-canvas text-label-md text-primary">
-                          <th scope="row" class="sticky left-0 bg-canvas px-5 py-3 text-left">
-                            Total
-                          </th>
-                          <td></td>
-                          <td></td>
-                          <td class="px-3 py-3 text-right">
-                            {{ money(d.summary.totalCost.value) }}
-                          </td>
-                          <!-- The realized profit of the portfolio counts closed positions too: not a sum of these rows. -->
-                          <td></td>
-                          <td class="whitespace-nowrap px-3 py-3 text-right">
-                            @if (d.summary.equity; as equity) {
-                              {{ money(equity.value) }}
-                              <app-derived-value-explainer [value]="equity" />
-                            }
-                          </td>
-                          <td></td>
-                          <td class="px-5 py-3 text-right">100%</td>
-                        </tr>
-                      </tfoot>
                     </table>
                   </div>
                   <div class="flex flex-col gap-4 px-4 pb-4 md:hidden">

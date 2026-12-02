@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import {
+  equityExplainer,
   expectExplainers,
   expectNoExplainers,
   explainers,
@@ -184,20 +185,19 @@ test('the demo user sees "Longo prazo" with its totals and how the open total wa
   await expect(kpi(page, 'Valor investido')).toHaveText('R$ 16.151,27');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 693,87');
   await expect(kpi(page, 'Ativos em carteira')).toHaveText(/^6\s*1 posição encerrada$/);
-  // Header + 5 class groups + 6 assets + Total.
+  // Header + 5 class groups + 6 assets; no Total row (D66b).
   await expect(
     page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' }).getByRole('row'),
-  ).toHaveCount(13);
+  ).toHaveCount(12);
   await page.getByRole('button', { name: 'Mostrar' }).click();
   await expect(
     page.getByRole('table', { name: 'Posições encerradas' }).getByRole('row'),
   ).toHaveCount(2);
   await expect(positionRow(page, 'Posições encerradas', 'WEGE3')).toContainText(/\+ R\$\s412,80/);
 
-  // "Como foi calculado" of the equity in the Total row (C1): the sum of the open positions only, WEGE3 out. The total
-  // cost indicator has no "Como foi calculado" since D66a.
-  const total = positionRow(page, 'Posições abertas, agrupadas por classe', /^\s*Total/);
-  const info = total.getByRole('button', { name: 'Como foi calculado: Patrimônio' });
+  // "Como foi calculado" of the equity in the Patrimônio block (C1): the sum of the open positions only, WEGE3 out. The
+  // total cost indicator has no "Como foi calculado" since D66a.
+  const info = equityExplainer(page);
   await info.click();
   const panel = page.getByRole('dialog', { name: 'Como foi calculado' });
   await expect(panel).toContainText('Patrimônio = soma do valor de mercado das posições abertas');

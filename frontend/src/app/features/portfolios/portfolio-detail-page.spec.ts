@@ -378,7 +378,8 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'Como foi calculado: % da carteira',
     ]);
     expect(names(btc)).toEqual(['Como foi calculado: % da carteira']);
-    expect(text(table.querySelector('tfoot'))).toBe('Total R$ 16.151,27 R$ 16.743,50 ⓘ 100%');
+    // No Total row (D66b, revised 01/12): equity and total cost are in the indicators and the Patrimônio block.
+    expect(table.querySelector('tfoot')).toBeNull();
     expect(element.querySelector('app-asset-avatar')?.getAttribute('aria-hidden')).toBe('true');
   });
 

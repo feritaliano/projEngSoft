@@ -51,8 +51,8 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
     await expect(kpi(page, label).locator('..').getByRole('button')).toHaveCount(0);
 
   const open = page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' });
-  // Header + 5 class groups + 6 assets + Total: no asset more, none less.
-  await expect(open.getByRole('row')).toHaveCount(13);
+  // Header + 5 class groups + 6 assets, no Total row (D66b): no asset more, none less.
+  await expect(open.getByRole('row')).toHaveCount(12);
   const row = (name: string | RegExp) => open.getByRole('row').filter({ hasText: name });
   await expect(row('PETR4')).toContainText(/100\s*R\$\s32,03\s*R\$\s3\.203,27\s*\+ R\$\s293,47/);
   await expect(row('ITSA4')).toContainText(/300\s*R\$\s9,87\s*R\$\s2\.961,00\s*R\$\s0,00/);
@@ -77,9 +77,6 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   await expect(explainers(row('PETR4'))).toHaveCount(2);
   await expect(explainers(row('BTC'))).toHaveCount(1);
   await expect(explainers(row('Tesouro IPCA+ 2035'))).toHaveCount(1);
-  // Regex, not 'Total': a string hasText ignores case and would also match "Custo total" in the header. The raw
-  // text of the row starts with the template's whitespace, hence \s*.
-  await expect(row(/^\s*Total/)).toContainText('R$ 16.151,27');
   await expect(row('WEGE3')).toHaveCount(0);
   // Groups by the market value of the class, highest first (D63, D64a; fixed income and crypto at cost): Ações,
   // Cripto, ETFs, Renda fixa, FIIs at the last close of the seed. A class without positions (BDRs) does not show.
