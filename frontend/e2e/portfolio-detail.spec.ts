@@ -3,9 +3,11 @@ import {
   expectExplainers,
   expectNoExplainers,
   explainers,
+  decimal,
   kpi,
   money,
   openLongoPrazo,
+  seq,
   seriousViolations,
   signIn,
   signedMoney,
@@ -19,6 +21,7 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   page,
 }) => {
   const summaryResponse = page.waitForResponse((r) => r.url().endsWith('/summary'));
+  const positionsResponse = page.waitForResponse((r) => r.url().endsWith('/positions'));
   await openLongoPrazo(page);
 
   // The API and the screen agree: the API sends full precision (the fixed income cost is 1999.99999…) and the screen
@@ -86,19 +89,44 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   await expect(page.getByRole('button', { name: 'Carteira ideal' })).toHaveCount(0);
   await expect(tabs(page).getByRole('link', { name: 'Proventos' })).toHaveCount(0);
 
-  // Closed positions start collapsed (D41).
-  const toggle = page.getByRole('button', { name: 'Mostrar' });
+  // Closed positions start collapsed (D41) and open by their header (D69a).
+  const toggle = page.getByRole('button', { name: 'Posições encerradas' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Mostrar' })).toHaveCount(0);
   const closed = page.getByRole('table', { name: 'Posições encerradas' });
   await expect(closed).toBeHidden();
   await toggle.click();
-  await expect(page.getByRole('button', { name: 'Recolher' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // D69b: the columns of the sales, as the API sends them; the four numbers and the profit they add up to, no ⓘ.
+  await expect(closed.getByRole('columnheader')).toHaveText([
+    'Ativo',
+    'Qtd. vendida',
+    'Preço médio',
+    'Preço médio de venda',
+    'Custos',
+    'Lucro realizado',
+  ]);
+  const positions: {
+    asset: { ticker: string | null };
+    sales: { quantity: string; averageCost: string; averagePrice: string; costs: string } | null;
+    realizedProfit: { value: string };
+  }[] = await (await positionsResponse).json();
+  const wege3 = positions.find((p) => p.asset.ticker === 'WEGE3')!;
+  const sales = wege3.sales!;
+  const closedRow = closed.getByRole('row').filter({ hasText: 'WEGE3' });
+  await expect(closedRow).toContainText(
+    seq(
+      new Intl.NumberFormat('pt-BR').format(decimal(sales.quantity)),
+      money(sales.averageCost),
+      money(sales.averagePrice),
+      money(sales.costs),
+      signedMoney(wege3.realizedProfit.value),
+    ),
   );
-  await expect(closed.getByRole('row').filter({ hasText: 'WEGE3' })).toContainText(
-    /0\s*—\s*—\s*\+ R\$\s412,80/,
-  );
+  await expect(explainers(closedRow)).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(closed).toBeHidden();
 });
 
 test('the Patrimônio and Rentabilidade acumulada cards share one height; an open table grows only its card (D66d)', async ({
@@ -240,7 +268,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     await openLongoPrazo(page);
-    await page.getByRole('button', { name: 'Mostrar' }).click();
+    await page.getByRole('button', { name: 'Posições encerradas' }).click();
     await expect(page.getByRole('table', { name: 'Posições encerradas' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
 

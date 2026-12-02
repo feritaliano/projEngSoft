@@ -7,6 +7,7 @@ import type { AssetType } from './asset-type';
 import type { AssetRef, BrokerRef } from './catalog-refs';
 import { calculatePosition } from './position-calculator';
 import {
+  ClosedPositionLine,
   operationPreview,
   PositionLine,
   positionLine,
@@ -125,6 +126,7 @@ describe('positionLine (D26, D41)', () => {
         asOf: '2026-11-11',
         inputs: [],
       },
+      sales: null,
     });
   });
 
@@ -180,6 +182,12 @@ describe('positionLine (D26, D41)', () => {
             },
           },
         ],
+      },
+      sales: {
+        quantity: '40',
+        averageCost: '36.1225',
+        averagePrice: '46.55',
+        costs: '4.3',
       },
     });
   });
@@ -312,6 +320,94 @@ describe('positionLine (D26, D41)', () => {
         context,
       ),
     ).toThrow('without a buy');
+  });
+});
+
+describe('positionLine sales (D69)', () => {
+  function closedLine(items: readonly TimelineItem[]) {
+    const line = lineOf(items);
+    if (line?.status !== 'CLOSED') {
+      throw new Error(`expected a closed line, got ${JSON.stringify(line)}`);
+    }
+    return line;
+  }
+
+  /**
+   * D69: quantity × averagePrice − costs − quantity × averageCost equals the realized profit. To 30 places: a repeating
+   * average carries 40 significant digits, so the product can differ in the last one.
+   */
+  function expectSalesToClose(line: ClosedPositionLine) {
+    const { quantity, averagePrice, costs, averageCost } = line.sales;
+    const sold = Money.of(quantity).value;
+    const profit = Money.of(averagePrice)
+      .times(sold)
+      .minus(Money.of(costs))
+      .minus(Money.of(averageCost).times(sold));
+    expect(profit.toFixed(30)).toBe(
+      Money.of(line.realizedProfit.value).toFixed(30),
+    );
+  }
+
+  it('gives the sale itself for one sale, its PM as the average cost (D69)', () => {
+    const line = closedLine([
+      buy('2026-01-05', '3', '10', '1'),
+      sell('2026-02-10', '3', '12', '0.5'),
+    ]);
+
+    expect(line.sales).toEqual({
+      quantity: '3',
+      averageCost: `10.${'3'.repeat(38)}`,
+      averagePrice: '12',
+      costs: '0.5',
+    });
+    expectSalesToClose(line);
+  });
+
+  it('weights the PM and the price of each sale by its quantity, with the costs summed (D69)', () => {
+    const line = closedLine([
+      buy('2026-01-05', '100', '10', '0'),
+      sell('2026-01-10', '50', '13', '2'),
+      buy('2026-01-15', '50', '16', '0'),
+      sell('2026-01-20', '100', '15', '3'),
+    ]);
+
+    // PM 10 at the first sale (50 units), 13 at the second (100 units).
+    expect(line.sales).toEqual({
+      quantity: '150',
+      averageCost: '12',
+      averagePrice: `14.${'3'.repeat(38)}`,
+      costs: '5',
+    });
+    expect(line.realizedProfit.value).toBe('345');
+    expectSalesToClose(line);
+  });
+
+  it('sums the sales of every cycle of a position closed, reopened and closed again (D69, RN08)', () => {
+    const line = closedLine([
+      buy('2026-01-05', '10', '10', '1'),
+      sell('2026-02-10', '10', '12', '1'),
+      buy('2026-03-14', '20', '20', '2'),
+      sell('2026-04-15', '20', '18', '2', RICO),
+    ]);
+
+    // PM 10.1 for 10 units, 20.1 for 20: (101 + 402) ÷ 30; price (120 + 360) ÷ 30 = 16.
+    expect(line.sales).toMatchObject({
+      quantity: '30',
+      averagePrice: '16',
+      costs: '3',
+    });
+    expect(line.sales.averageCost).toBe(`16.7${'6'.repeat(36)}7`);
+    expect(line.realizedProfit.value).toBe('-26');
+    expectSalesToClose(line);
+  });
+
+  it('has no sales on an open position, even with earlier sales (D69)', () => {
+    const line = openLine([
+      buy('2026-01-05', '10', '10', '0'),
+      sell('2026-02-10', '5', '12', '0'),
+    ]);
+
+    expect(line.sales).toBeNull();
   });
 });
 

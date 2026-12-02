@@ -154,6 +154,32 @@ export class DerivedValueInputDto {
 }
 
 @ApiSchema({
+  name: 'PositionSales',
+  description:
+    'Every sale of the asset in the portfolio, for the columns of the closed positions (D69). Decimal strings, full precision (RN11): round only to display. quantity × averagePrice − costs − quantity × averageCost = realizedProfit.value (exactly when the averages are finite decimals, otherwise up to their last significant digit).',
+})
+export class PositionSalesDto {
+  @ApiProperty({ example: '40', description: 'Sum of the quantities sold.' })
+  quantity: string;
+
+  @ApiProperty({
+    example: '36.1225',
+    description:
+      'Average price at each sale (the one of its REALIZED_PROFIT), weighted by the quantity sold.',
+  })
+  averageCost: string;
+
+  @ApiProperty({
+    example: '46.55',
+    description: 'Unit price of each sale, weighted by the quantity sold.',
+  })
+  averagePrice: string;
+
+  @ApiProperty({ example: '4.3', description: 'Sum of the fees of the sales.' })
+  costs: string;
+}
+
+@ApiSchema({
   name: 'Position',
   description:
     'Position of one asset in the portfolio, brokers summed (RN12), derived from the operations (RN09, D4).',
@@ -191,6 +217,13 @@ export class PositionDto {
       'POSITION_REALIZED_PROFIT: sum of the realized profit of every sale (RN06); "0" without sales.',
   })
   realizedProfit: DerivedValueDto;
+
+  @ApiPropertyOptional({
+    type: PositionSalesDto,
+    nullable: true,
+    description: 'The sales of a closed position (D69); null when open.',
+  })
+  sales?: PositionSalesDto | null;
 
   // S1+ (D64): present on every position, null on closed ones (like averagePrice). Market
   // value, weight and unrealized profit use the current quantity (operations up to today) × the last close.

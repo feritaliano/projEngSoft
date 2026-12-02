@@ -520,31 +520,28 @@ interface Detail {
 
               @if (closed().length) {
                 <section class="flex flex-col rounded-lg border border-default bg-surface">
-                  <div class="flex items-start gap-3 p-4 md:px-5">
-                    <app-icon
-                      name="open"
-                      class="mt-0.5 text-secondary transition-transform duration-150 ease-out motion-reduce:transition-none"
-                      [class.rotate-90]="showClosed()"
-                    />
-                    <div class="flex flex-1 flex-col gap-1">
-                      <h2 id="closed-title" class="text-heading-sm text-primary">
+                  <!-- The header opens and closes the section (D69a): the arrow points down closed, up open. -->
+                  <div class="flex flex-col gap-1 p-4 md:px-5">
+                    <h2 id="closed-title" class="text-heading-sm text-primary">
+                      <button
+                        type="button"
+                        aria-controls="closed-positions"
+                        [attr.aria-expanded]="showClosed()"
+                        class="inline-flex min-h-11 items-center gap-3 rounded-sm text-left md:min-h-6"
+                        (click)="showClosed.set(!showClosed())"
+                      >
+                        <app-icon
+                          name="open"
+                          class="text-secondary transition-transform duration-150 ease-out motion-reduce:transition-none"
+                          [class]="showClosed() ? '-rotate-90' : 'rotate-90'"
+                        />
                         Posições encerradas ({{ closed().length }})
-                      </h2>
-                      <p class="text-body-sm text-secondary">
-                        Ativos que você vendeu por completo. O lucro realizado deles entra no total
-                        da carteira.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-controls="closed-positions"
-                      aria-describedby="closed-title"
-                      [attr.aria-expanded]="showClosed()"
-                      class="min-h-11 rounded-sm px-2 text-label-md text-link hover:underline md:min-h-6"
-                      (click)="showClosed.set(!showClosed())"
-                    >
-                      {{ showClosed() ? 'Recolher' : 'Mostrar' }}
-                    </button>
+                      </button>
+                    </h2>
+                    <p class="text-body-sm text-secondary">
+                      Ativos que você vendeu por completo. O lucro realizado deles entra no total da
+                      carteira.
+                    </p>
                   </div>
                   <div id="closed-positions" [hidden]="!showClosed()">
                     <div class="hidden overflow-x-auto md:block">
@@ -552,23 +549,62 @@ interface Detail {
                         <caption class="sr-only">
                           Posições encerradas
                         </caption>
-                        <ng-container [ngTemplateOutlet]="columns" />
+                        <!-- Columns of the sales (D69b), titles centered (D66c), no ⓘ. -->
+                        <thead class="bg-subtle text-label-sm text-secondary">
+                          <tr class="border-y border-default">
+                            <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-center">
+                              Ativo
+                            </th>
+                            @for (column of closedColumns; track column) {
+                              <th scope="col" class="px-3 py-3 text-center last:pr-5">
+                                {{ column }}
+                              </th>
+                            }
+                          </tr>
+                        </thead>
                         <tbody>
-                          @for (row of closed(); track row.asset.id) {
-                            <ng-container
-                              [ngTemplateOutlet]="tableRow"
-                              [ngTemplateOutletContext]="{ $implicit: row }"
-                            />
+                          @for (row of closedRows(); track row.position.asset.id) {
+                            <tr class="border-t border-default text-numeric-md text-primary">
+                              <th
+                                scope="row"
+                                class="sticky left-0 bg-surface px-5 py-3 text-left font-normal"
+                              >
+                                <ng-container
+                                  [ngTemplateOutlet]="asset"
+                                  [ngTemplateOutletContext]="{ $implicit: row.position }"
+                                />
+                              </th>
+                              @for (cell of row.cells; track $index) {
+                                <td
+                                  class="whitespace-nowrap px-3 py-3 text-right last:pr-5"
+                                  [class]="cell.tone"
+                                >
+                                  {{ cell.text }}
+                                </td>
+                              }
+                            </tr>
                           }
                         </tbody>
                       </table>
                     </div>
                     <ul class="flex flex-col gap-3 px-4 pb-4 md:hidden">
-                      @for (row of closed(); track row.asset.id) {
-                        <ng-container
-                          [ngTemplateOutlet]="card"
-                          [ngTemplateOutletContext]="{ $implicit: row }"
-                        />
+                      @for (row of closedRows(); track row.position.asset.id) {
+                        <li class="flex flex-col gap-3 rounded-lg border border-default p-4">
+                          <ng-container
+                            [ngTemplateOutlet]="asset"
+                            [ngTemplateOutletContext]="{ $implicit: row.position }"
+                          />
+                          <dl class="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
+                            @for (cell of row.cells; track $index) {
+                              <div>
+                                <dt class="text-caption text-secondary">
+                                  {{ closedColumns[$index] }}
+                                </dt>
+                                <dd class="text-numeric-md" [class]="cell.tone">{{ cell.text }}</dd>
+                              </div>
+                            }
+                          </dl>
+                        </li>
                       }
                     </ul>
                   </div>
@@ -697,7 +733,7 @@ interface Detail {
     </ng-template>
 
     <!-- Valor de mercado (B8): at cost without quote, with the small label "pelo custo" (D55; the card says it in its
-         label instead); "—" when closed. Like Preço médio, Custo total and Lucro realizado, no ⓘ (D66b). -->
+         label instead); "—" without a value. Like Preço médio, Custo total and Lucro realizado, no ⓘ (D66b). -->
     <ng-template #marketValue let-row let-compact="compact">
       @let position = asPosition(row);
       @if (position.marketValue; as value) {
@@ -807,6 +843,31 @@ export class PortfolioDetailPage {
   protected readonly closed = computed(
     () => this.detail()?.positions.filter((p) => p.status === 'CLOSED') ?? [],
   );
+  /** The closed positions by their sales (D69b): the numbers come from the API, the row only formats them. */
+  protected readonly closedColumns = [
+    'Qtd. vendida',
+    'Preço médio',
+    'Preço médio de venda',
+    'Custos',
+    'Lucro realizado',
+  ];
+  protected readonly closedRows = computed(() =>
+    this.closed().map((position) => {
+      const { sales } = position;
+      const profit = formatSignedMoney(position.realizedProfit.value);
+      const plain = (text: string) => ({ text, tone: TONE_CLASS.neutral });
+      return {
+        position,
+        cells: [
+          plain(sales ? formatQuantity(sales.quantity, position.asset.assetType) : '—'),
+          plain(this.moneyOrDash(sales?.averageCost)),
+          plain(this.moneyOrDash(sales?.averagePrice)),
+          plain(this.moneyOrDash(sales?.costs)),
+          { text: profit.text, tone: TONE_CLASS[profit.tone] },
+        ],
+      };
+    }),
+  );
   protected readonly closedCaption = computed(() => {
     const count = this.closed().length;
     if (count) return plural(count, 'posição encerrada', 'posições encerradas');
@@ -837,7 +898,7 @@ export class PortfolioDetailPage {
   protected readonly quantity = (row: Position) =>
     formatQuantity(row.quantity, row.asset.assetType);
   protected readonly noQuote = (row: Position) => row.unavailableReason === 'NO_QUOTE';
-  /** Closed position: average price and total cost come null (RN08). */
+  /** "—" for a number the API leaves null. */
   protected readonly moneyOrDash = (value?: string) => (value ? formatMoney(value) : '—');
   /** "Ações · 39,7% da carteira" once the allocation came (B9); the class name alone until then. */
   protected readonly groupTitle = (type: AssetType) => {

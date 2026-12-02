@@ -16,7 +16,7 @@ import {
   PortfolioSummary,
   Position,
 } from '../../api/models';
-import { CDI, EQUITY, IBOV, TOTAL_PROFIT, TWR } from '../../../testing/derived-values';
+import { CDI, EQUITY, IBOV, TOTAL_PROFIT, TWR, WEGE3_SALES } from '../../../testing/derived-values';
 import { text } from '../../../testing/text';
 import { chartTesting } from '../../../testing/charts';
 import { SKELETON_DELAY_MS } from '../../shared/ui/load-error';
@@ -101,7 +101,7 @@ const POSITIONS: Position[] = [
     '11.94',
   ]),
   position('MXRF11', 'MXRF11', 'FII', '150', '10.12', '1518', '-12.4', ['1492.5', '-1.68', '8.91']),
-  position('WEGE3', 'WEGE3', 'STOCK', '0', null, null, '412.8'),
+  { ...position('WEGE3', 'WEGE3', 'STOCK', '0', null, null, '412.8'), sales: WEGE3_SALES },
 ];
 const share = (assetType: AssetType, percent: string, value: string) => ({
   assetType,
@@ -437,23 +437,67 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     );
   });
 
-  it('keeps the closed positions collapsed until "Mostrar", with "—" in the cost and market columns (RN08, D41)', async () => {
+  it('opens and closes the closed positions by their header, collapsed at first (D41, D69a)', async () => {
     await open();
     const element = await answer();
-    const toggle = button(element, 'Mostrar');
+    const toggle = button(element, 'Posições encerradas (1)');
     const region = element.querySelector<HTMLElement>('#closed-positions')!;
+    const arrow = toggle.querySelector('app-icon')!;
 
-    expect(text(element.querySelector('#closed-title'))).toBe('Posições encerradas (1)');
+    expect(toggle.closest('h2')?.id).toBe('closed-title');
+    expect(toggle.getAttribute('aria-controls')).toBe('closed-positions');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(arrow.classList).toContain('rotate-90');
     expect(region.hidden).toBe(true);
+    expect([...element.querySelectorAll('button')].map(text)).not.toContain('Mostrar');
 
     toggle.click();
     await stable();
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(text(toggle)).toBe('Recolher');
+    expect(arrow.classList).toContain('-rotate-90');
     expect(region.hidden).toBe(false);
-    expect(text(region.querySelector('tbody tr'))).toBe('WE WEGE3 Ação 0 — — + R$ 412,80 — — —');
+
+    toggle.click();
+    await stable();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(region.hidden).toBe(true);
+  });
+
+  it('closed positions show their sales, the realized profit closing the row (D69b)', async () => {
+    await open();
+    const element = await answer();
+    const region = element.querySelector<HTMLElement>('#closed-positions')!;
+
+    expect([...region.querySelectorAll('thead th')].map(text)).toEqual([
+      'Ativo',
+      'Qtd. vendida',
+      'Preço médio',
+      'Preço médio de venda',
+      'Custos',
+      'Lucro realizado',
+    ]);
+    expect(text(region.querySelector('tbody tr'))).toBe(
+      'WE WEGE3 Ação 40 R$ 36,12 R$ 46,55 R$ 4,30 + R$ 412,80',
+    );
+    expect(region.querySelector('tbody tr td:last-child')?.className).toContain('text-positive');
+    expect(region.querySelector('app-derived-value-explainer')).toBeNull();
+    expect(text(region.querySelector('li'))).toBe(
+      'WE WEGE3 Ação Qtd. vendida 40 Preço médio R$ 36,12 Preço médio de venda R$ 46,55 ' +
+        'Custos R$ 4,30 Lucro realizado + R$ 412,80',
+    );
+  });
+
+  it('a closed position without sales shows "—" in their columns (D69b)', async () => {
+    await open();
+    const element = await answer(LONGO, SUMMARY, [
+      position('WEGE3', 'WEGE3', 'STOCK', '0', null, null, '-3.5'),
+    ]);
+    const row = element.querySelector('#closed-positions tbody tr');
+
+    expect(text(row)).toBe('WE WEGE3 Ação — — — — − R$ 3,50');
+    expect(row?.querySelector('td:last-child')?.className).toContain('text-negative');
   });
 
   it('Patrimônio: the equity with its gain or loss not realized and the chart with its accessible table (B8, B11)', async () => {

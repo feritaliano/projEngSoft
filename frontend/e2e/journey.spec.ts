@@ -155,9 +155,11 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
     await expect(
       page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' }),
     ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Mostrar' }).click();
+    await page.getByRole('button', { name: 'Posições encerradas' }).click();
+    // D69b: the two sales of 50, at PM 30,05 after the delete, sold at 40,00 and 42,00 with 5,00 each:
+    // 100 × 41,00 − 10,00 − 100 × 30,05 = 1.085,00.
     await expect(positionRow(page, 'Posições encerradas', 'PETR4')).toContainText(
-      /0\s*—\s*—\s*\+ R\$\s1\.085,00/,
+      /100\s*R\$\s30,05\s*R\$\s41,00\s*R\$\s10,00\s*\+ R\$\s1\.085,00/,
     );
   };
   await page.getByRole('link', { name: 'Ver carteira' }).click();
@@ -189,7 +191,7 @@ test('the demo user sees "Longo prazo" with its totals and how the open total wa
   await expect(
     page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' }).getByRole('row'),
   ).toHaveCount(12);
-  await page.getByRole('button', { name: 'Mostrar' }).click();
+  await page.getByRole('button', { name: 'Posições encerradas' }).click();
   await expect(
     page.getByRole('table', { name: 'Posições encerradas' }).getByRole('row'),
   ).toHaveCount(2);

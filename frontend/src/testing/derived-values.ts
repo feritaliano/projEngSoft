@@ -1,4 +1,4 @@
-import { DerivedValue, OperationRef } from '../app/api/models';
+import { DerivedValue, OperationRef, PositionSales } from '../app/api/models';
 
 // The PETR4 of "Longo prazo" as in the frame of C1 (handoff, "Massa de dados dos frames").
 const xp = { id: 'b-xp', name: 'XP Investimentos' };
@@ -120,6 +120,15 @@ const assetPosition = (ticker: string, status: 'OPEN' | 'CLOSED', value: string)
   asset: { id: `a-${ticker}`, ticker, displayName: ticker, assetType: 'STOCK' as const, status },
   derived: { ...POSITION_PROFIT, value },
 });
+
+// Sales of the closed WEGE3 (D69b), from the seed: bought 40 at 36,00 + 4,90, sold 40 at 46,55 − 4,30, so
+// 40 × 46,55 − 4,30 − 40 × 36,1225 = 412,80, its realized profit.
+export const WEGE3_SALES: PositionSales = {
+  quantity: '40',
+  averageCost: '36.1225',
+  averagePrice: '46.55',
+  costs: '4.3',
+};
 
 export const PORTFOLIO_PROFIT: DerivedValue = {
   value: '693.87',

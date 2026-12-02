@@ -1,6 +1,6 @@
 import type { LocalDate } from '../../../shared/domain/local-date';
 import { Money } from '../../../shared/domain/money';
-import type { Quantity } from '../../../shared/domain/quantity';
+import { Quantity } from '../../../shared/domain/quantity';
 import type { AssetRef, BrokerRef } from './catalog-refs';
 import type {
   DerivedValue,
@@ -35,6 +35,23 @@ export interface OpenPositionLine extends PositionLineBase {
   readonly quantity: string;
   readonly averagePrice: DerivedValue;
   readonly totalCost: DerivedValue;
+  readonly sales: null;
+}
+
+/**
+ * Every sale of the asset in the portfolio, as the columns of the closed positions (D69). Decimal strings, full
+ * precision (RN11): quantity × averagePrice − costs − quantity × averageCost = realizedProfit, exactly whenever the
+ * averages are finite decimals and otherwise up to the last of their 40 significant digits.
+ */
+export interface PositionSales {
+  /** Sum of the quantities sold. */
+  readonly quantity: string;
+  /** PM at each sale (the one of its REALIZED_PROFIT), weighted by the quantity sold. */
+  readonly averageCost: string;
+  /** Unit price of each sale, weighted by the quantity sold. */
+  readonly averagePrice: string;
+  /** Sum of the fees of the sales. */
+  readonly costs: string;
 }
 
 /** Quantity 0 and realized profit ≠ 0 (D41): no average price nor cost (RN08). */
@@ -43,6 +60,7 @@ export interface ClosedPositionLine extends PositionLineBase {
   readonly quantity: '0';
   readonly averagePrice: null;
   readonly totalCost: null;
+  readonly sales: PositionSales;
 }
 
 /** A row of the positions table (B6, frame 4), every number with its trace (D26). */
@@ -176,6 +194,28 @@ function saleInput(step: SellStep, context: TraceContext): DerivedValueInput {
   };
 }
 
+/** D69: Σ quantity, Σ(quantity × PM at the sale) ÷ Σ quantity, Σ(quantity × price) ÷ Σ quantity and Σ fees. */
+function salesOf(steps: readonly SellStep[]): PositionSales {
+  let quantity = Quantity.zero();
+  let cost = Money.zero();
+  let proceeds = Money.zero();
+  let costs = Money.zero();
+  for (const { item, before } of steps) {
+    const sold = item.quantity.value;
+    quantity = quantity.plus(item.quantity);
+    // The same products as applySell, so the sums are those of the REALIZED_PROFIT of each sale.
+    cost = cost.plus(before.averagePrice.times(sold));
+    proceeds = proceeds.plus(item.unitPrice.times(sold));
+    costs = costs.plus(item.fees);
+  }
+  return {
+    quantity: quantity.toString(),
+    averageCost: cost.dividedBy(quantity.value).toString(),
+    averagePrice: proceeds.dividedBy(quantity.value).toString(),
+    costs: costs.toString(),
+  };
+}
+
 /**
  * The positions-table row of one asset from its calculated timeline (RN09, D4), or null for a closed position with
  * realized profit exactly 0 (D41: it is not shown). Throws on a corporate event (no trace until S2) and on an open
@@ -188,9 +228,11 @@ export function positionLine(
   context: TraceContext,
 ): PositionLine | null {
   let lastBuy: BuyStep | undefined;
+  const sellSteps: SellStep[] = [];
   const sales: DerivedValueInput[] = [];
   for (const step of steps) {
     if (step.realizedProfit !== null) {
+      sellSteps.push(step);
       sales.push(saleInput(step, context));
     } else if (step.item.kind === 'operation') {
       // A non-realizing step whose item is an operation is a buy; TS narrows the item, not the step.
@@ -219,6 +261,7 @@ export function positionLine(
           averagePrice: null,
           totalCost: null,
           realizedProfit,
+          sales: salesOf(sellSteps),
         };
   }
   if (!lastBuy) {
@@ -238,6 +281,7 @@ export function positionLine(
     averagePrice,
     totalCost: totalCostTrace(position, averagePrice, context.asOf),
     realizedProfit,
+    sales: null,
   };
 }
 
