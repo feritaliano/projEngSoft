@@ -64,7 +64,7 @@ carteira-b3/
 │   ├── scripts/
 │   │   ├── export-ddl.mjs           [ok] npm run db:ddl
 │   │   ├── run-sql.mjs              [ok] npm run db:test
-│   │   └── fii-segments.mjs         [D67] segmento dos FIIs do seed a partir do informe mensal da CVM (data/raw)
+│   │   └── fii-segments.mjs         [ok] segmento dos FIIs do seed a partir do informe mensal da CVM (data/raw)
 │   ├── tests/
 │   │   ├── constraints.sql          [ok] 25 testes das restrições de public
 │   │   ├── ops-constraints.sql      [ok] 10 testes das restrições de ops (D2)

@@ -20,7 +20,7 @@
 | B3, COTAHIST diário (+ anual para a carga inicial) | `quotes` | Prevista (S2) |
 | BCB SGS | `index_values` (CDI, Selic, IPCA) | Prevista (S2) |
 | CVM DFP/ITR | demonstrações | Prevista (S3) |
-| CVM, informe mensal e trimestral de FII | FIIs, imóveis, vacância; segmento do FII em `sectors` (D67, seed) | Prevista (S8) |
+| CVM, informe mensal e trimestral de FII | FIIs, imóveis, vacância; segmento do FII em `sectors` e `issuers.sector_id` (D67: seed e ingestão diária, fonte `CVM_FII_MONTHLY`) | Prevista (S8) |
 | CVM IPE | comunicados | Prevista (S8) |
 | Ibovespa | `index_values` (IBOV) | **Aberta (R3)** |
 | Proventos e eventos | `income_distributions`, `corporate_events` | **Aberta (R2)**; eventos manuais até lá (D29) |

@@ -19,7 +19,7 @@ Faça:
    - Botão de ícone para alternar o tema, ao lado do menu do usuário. No mobile, fica ao lado de "Menu".
    - Ícone de lua no tema claro e de sol no escuro, com borda, 44 px no mobile e 38 px no desktop.
    - aria-label "Ativar tema escuro" e "Ativar tema claro".
-   - Crie os ícones icon/Sol e icon/Lua, com traço de 18 px, como os demais.
+   - Crie os ícones icon/Sol e icon/Lua, com 18 px e traço de 2 px, como os demais.
    - No handoff, registre que, sem escolha do usuário, o tema segue o sistema e que a escolha fica guardada no navegador.
    - Atualize as linhas do AppHeader nas tabelas de componentes e de acessibilidade.
 
@@ -29,7 +29,7 @@ Faça:
    - O painel quebra o texto na própria largura e só rola na vertical: nenhuma linha sai do painel nem do bloco da Fórmula. Registre isso na linha do componente no handoff.
 
 3. Detalhe da carteira (D66 e D68b). Refaça os frames do Resumo (claro, escuro, mobile, carregando):
-   - Cartões do topo, nesta ordem: Patrimônio total (valor de mercado, com "Valor investido" embaixo), Lucro total (com sinal e tom, e embaixo "Variação" e "Lucro realizado", lado a lado no desktop e empilhados no mobile), Rentabilidade total, Rentabilidade 12 meses e Ativos em carteira.
+   - Cartões do topo, nesta ordem: Patrimônio total (valor de mercado, com "Valor investido" embaixo), Lucro total (com sinal e tom, e embaixo "Variação" e "Lucro realizado", lado a lado a partir de 768 px e empilhados no mobile), Rentabilidade total, Rentabilidade 12 meses e Ativos em carteira.
    - Nenhum cartão do topo tem "Como foi calculado".
    - Tabela "Posições por classe", inclusive as encerradas e os cartões mobile: sem ⓘ em Preço médio, Custo total, Lucro realizado e Valor de mercado. Continuam com ⓘ: Variação s/ PM, % da carteira e a linha Total. Os títulos das colunas ficam centralizados e as células mantêm o alinhamento.
    - Cartões Patrimônio e Rentabilidade acumulada:
@@ -46,7 +46,7 @@ Faça:
    - Use exemplos da carteira "Longo prazo".
 
 5. Layout em largura total (D68a):
-   - O conteúdo ocupa a largura da janela, com margens de spacing/8 no desktop e spacing/4 no mobile, alinhado ao logo do AppHeader. Largura máxima de 1984 px, para telas muito largas.
+   - O conteúdo ocupa a largura da janela, com margens de spacing/8 no desktop e spacing/4 no mobile, alinhado ao logo do AppHeader. Largura máxima de 1984 px com as margens (conteúdo até 1920 px), para telas muito largas.
    - Novo ponto de quebra xl = 1280 px, que já está no @theme do styles.css. Registre-o em design-tokens.md e na tabela de pontos de quebra do handoff (linha 134).
    - Lista de carteiras: 2 colunas de cartões a partir de 1280 px, com o cartão empilhado. Entre 768 e 1279 px, uma coluna, com o nome da carteira legível.
    - Formulário de operação: formulário e resumo limitados a 1120 px.
@@ -56,6 +56,7 @@ Faça:
 
 6. Microcopy:
    - Revise a linha PORTFOLIO_TOTAL_PROFIT (13.4) e o insumo realizedProfit (13.2) que o frontend acrescentou. Ajuste o texto se for preciso, sem mudar as chaves.
+   - Na seção 13.4, corrija a coluna "Onde aparece" dos formulaCode que perderam o ⓘ no Detalhe pela D66 (preço médio, custo total, lucro realizado e valor de mercado da linha): o Detalhe não mostra mais o painel deles.
    - Fórmula atual: "Lucro total = ganho ou perda não realizado + lucro realizado".
 
 Pronto quando:

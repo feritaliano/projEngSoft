@@ -219,7 +219,7 @@ As quatro linhas do W6 não têm título nem botão "Tentar de novo":
 - **Ativo sem nenhum fechamento:** o texto fica no lugar dos dois gráficos; o cabeçalho mostra "sem cotação" no lugar do preço, como na renda fixa e na cripto (13.5); cartões e tabela "Rentabilidade por período" com "—".
 
 ## 13. S1+ (D64): mercado, alocação e rentabilidade (UX-2, 28/11/2026)
-Textos dos 19 `formulaCode` do contrato do PR #68. O painel continua o da seção 1; o que muda está abaixo. Os números de mercado usam o fechamento do último pregão da B3, nunca tempo real (D64c). Renda fixa e cripto entram pelo custo, com "sem cotação" (D55). Sem proventos, toda rentabilidade mede só o preço (D64b). As cotações do COTAHIST não são ajustadas por desdobramento ou grupamento (D64b, sem o E1).
+Textos dos 19 `formulaCode` do contrato do PR #68 e do `PORTFOLIO_TOTAL_PROFIT` (D68). O painel continua o da seção 1; o que muda está abaixo. Os números de mercado usam o fechamento do último pregão da B3, nunca tempo real (D64c). Renda fixa e cripto entram pelo custo, com "sem cotação" (D55). Sem proventos, toda rentabilidade mede só o preço (D64b). As cotações do COTAHIST não são ajustadas por desdobramento ou grupamento (D64b, sem o E1).
 
 ### 13.1 Mudanças no painel
 | Parte | Regra nova |
