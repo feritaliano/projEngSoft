@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# CVM files come with CRLF; the fixtures keep their bytes so tests read them as production does (D67).
+backend/test/fixtures/inf_mensal_fii_*.csv -text
