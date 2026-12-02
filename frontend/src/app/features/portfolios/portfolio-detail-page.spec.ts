@@ -103,6 +103,15 @@ const POSITIONS: Position[] = [
   position('MXRF11', 'MXRF11', 'FII', '150', '10.12', '1518', '-12.4', ['1492.5', '-1.68', '8.91']),
   { ...position('WEGE3', 'WEGE3', 'STOCK', '0', null, null, '412.8'), sales: WEGE3_SALES },
 ];
+/** D66c: titles, the Ativo cell and the values centered, so each value sits under its title. */
+const expectCentered = (table: Element) => {
+  const cells = table.querySelectorAll('thead th, tbody th[scope="row"], tbody td');
+  expect(table.querySelectorAll('tbody td').length).toBeGreaterThan(0);
+  for (const cell of cells) {
+    expect(cell.className).toContain('text-center');
+    expect(cell.className).not.toMatch(/text-(left|right)/);
+  }
+};
 const share = (assetType: AssetType, percent: string, value: string) => ({
   assetType,
   percent: derived(percent, 'ALLOCATION_PERCENT'),
@@ -346,10 +355,8 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'Variação s/ PM',
       '% da carteira',
     ]);
-    // D66c: the titles are centered; the cells keep their alignment.
-    for (const th of table.querySelectorAll('thead th'))
-      expect(th.className).toContain('text-center');
-    expect(table.querySelector('tbody td')?.className).toContain('text-right');
+    // D66c: titles and cells centered, each value under its title.
+    expectCentered(table);
     // The weight of the class comes from the allocation (B9): the front does not sum.
     expect([...table.querySelectorAll('th[scope="rowgroup"]')].map(text)).toEqual([
       'Ações · 39,7% da carteira',
@@ -482,6 +489,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'WE WEGE3 Ação 40 R$ 36,12 R$ 46,55 R$ 4,30 + R$ 412,80',
     );
     expect(region.querySelector('tbody tr td:last-child')?.className).toContain('text-positive');
+    expectCentered(region.querySelector('table')!);
     expect(region.querySelector('app-derived-value-explainer')).toBeNull();
     expect(text(region.querySelector('li'))).toBe(
       'WE WEGE3 Ação Qtd. vendida 40 Preço médio R$ 36,12 Preço médio de venda R$ 46,55 ' +

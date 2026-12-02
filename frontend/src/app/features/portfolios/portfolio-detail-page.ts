@@ -567,7 +567,7 @@ interface Detail {
                             <tr class="border-t border-default text-numeric-md text-primary">
                               <th
                                 scope="row"
-                                class="sticky left-0 bg-surface px-5 py-3 text-left font-normal"
+                                class="sticky left-0 bg-surface px-5 py-3 text-center font-normal *:justify-center"
                               >
                                 <ng-container
                                   [ngTemplateOutlet]="asset"
@@ -576,7 +576,7 @@ interface Detail {
                               </th>
                               @for (cell of row.cells; track $index) {
                                 <td
-                                  class="whitespace-nowrap px-3 py-3 text-right last:pr-5"
+                                  class="whitespace-nowrap px-3 py-3 text-center last:pr-5"
                                   [class]="cell.tone"
                                 >
                                   {{ cell.text }}
@@ -616,7 +616,7 @@ interface Detail {
       </div>
     }
 
-    <!-- Titles centered (D66c); the cells keep their alignment. -->
+    <!-- Titles and cells centered, each value under its title (D66c); the Ativo cell centers its block. -->
     <ng-template #columns>
       <thead class="bg-subtle text-label-sm text-secondary">
         <tr class="border-y border-default">
@@ -638,35 +638,38 @@ interface Detail {
       <!-- Top borders only: the table collapses them, and the last row meets the border of the card. -->
       <tr class="border-t border-default text-numeric-md text-primary">
         <!-- Handoff U5, 768–1023 px: the table scrolls inside the card with the Ativo column fixed. -->
-        <th scope="row" class="sticky left-0 bg-surface px-5 py-3 text-left font-normal">
+        <th
+          scope="row"
+          class="sticky left-0 bg-surface px-5 py-3 text-center font-normal *:justify-center"
+        >
           <ng-container
             [ngTemplateOutlet]="asset"
             [ngTemplateOutletContext]="{ $implicit: position }"
           />
         </th>
-        <td class="px-3 py-3 text-right">{{ quantity(position) }}</td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="px-3 py-3 text-center">{{ quantity(position) }}</td>
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           {{ moneyOrDash(position.averagePrice?.value) }}
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           {{ moneyOrDash(position.totalCost?.value) }}
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right" [class]="tone[profit.tone]">
+        <td class="whitespace-nowrap px-3 py-3 text-center" [class]="tone[profit.tone]">
           {{ profit.text }}
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           <ng-container
             [ngTemplateOutlet]="marketValue"
             [ngTemplateOutletContext]="{ $implicit: position }"
           />
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           <ng-container
             [ngTemplateOutlet]="change"
             [ngTemplateOutletContext]="{ $implicit: position }"
           />
         </td>
-        <td class="whitespace-nowrap px-5 py-3 text-right">
+        <td class="whitespace-nowrap px-5 py-3 text-center">
           @if (position.portfolioWeight; as weight) {
             {{ percent(weight.value, 1) }}
             <app-derived-value-explainer [value]="weight" [asset]="position.asset" />
