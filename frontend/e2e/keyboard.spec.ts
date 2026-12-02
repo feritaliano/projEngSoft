@@ -3,6 +3,7 @@ import {
   DEMO,
   expectExplainers,
   expectNoExplainers,
+  explainers,
   kpi,
   positionRow,
   summary,
@@ -124,6 +125,7 @@ test('the main flow works with the keyboard only, with visible focus and the foc
   await expect(petr4).toContainText(/10\s*R\$\s30,00\s*R\$\s300,00/);
   await expectExplainers(petr4, '% da carteira');
   await expectNoExplainers(petr4, 'Preço médio (PM)'); // D66b
+  await expect(explainers(petr4)).toHaveCount(2); // Variação sobre o PM, % da carteira
 
   // "Como foi calculado" (the ⓘ of the % da carteira; the indicators have none since D66a): Enter opens, the focus
   // goes to the title, Tab goes to "Fechar" in the panel (a modal <dialog>: the page behind is inert), Esc closes and

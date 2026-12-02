@@ -876,7 +876,10 @@ export class PortfolioDetailPage {
     this.load();
   }
 
-  /** Measured on the first open, before the table renders, while the stretched row still has the closed height. */
+  /**
+   * Measured whenever a table opens with both closed, before it renders, while the stretched row still has the closed
+   * height.
+   */
   protected tableToggled(open: boolean, charts: HTMLElement): void {
     if (open && this.openTables() === 0) {
       this.closedHeight = (charts.firstElementChild as HTMLElement).offsetHeight;

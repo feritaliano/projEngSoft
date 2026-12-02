@@ -201,6 +201,10 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
   /** Summary of a chart (role="img"), with the no-break spaces of Intl as plain spaces. */
   const label = (element: HTMLElement) =>
     element.querySelector('[role="img"]')?.getAttribute('aria-label')?.replace(/\s/g, ' ');
+  /** Value of an indicator: the dd after its dt, as kpi() of the E2E; its parentElement is the card. */
+  const kpi = (element: HTMLElement, label: string) =>
+    [...element.querySelectorAll('dt')].find((dt) => text(dt) === label)!
+      .nextElementSibling as HTMLElement;
   const block = (element: HTMLElement, heading: string) =>
     [...element.querySelectorAll('app-market-block')].find(
       (b) => text(b.querySelector('h2')) === heading,
@@ -244,16 +248,15 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       'Rentabilidade 12 meses — A carteira começou em 05/01/2026; o valor aparece a partir de 05/01/2027.',
       'Ativos em carteira 6 1 posição encerrada',
     ]);
-    expect(element.querySelector('dl > div:nth-child(1) dd')?.className).toContain('text-primary');
-    const profit = element.querySelector('dl > div:nth-child(2)')!;
+    expect(kpi(element, 'Patrimônio total').className).toContain('text-primary');
     expect(
-      [...profit.querySelectorAll('dd.text-numeric-lg, dd.text-body-sm')].map((dd) => dd.className),
+      ['Lucro total', 'Variação', 'Lucro realizado'].map((label) => kpi(element, label).className),
     ).toEqual([
       expect.stringContaining('text-positive'),
       expect.stringContaining('text-positive'),
       expect.stringContaining('text-positive'),
     ]);
-    expect(element.querySelector('dl > div:nth-child(3) dd')?.className).toContain('text-positive');
+    expect(kpi(element, 'Rentabilidade total').className).toContain('text-positive');
     // D66a: the indicators of the top have no "Como foi calculado".
     expect(element.querySelector('dl')!.querySelector('app-derived-value-explainer')).toBeNull();
   });
@@ -265,17 +268,36 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       totalProfit: derived('-120.5', 'PORTFOLIO_TOTAL_PROFIT'),
       unrealizedProfit: derived('-814.37', 'PORTFOLIO_UNREALIZED_PROFIT'),
     });
-    const profit = element.querySelector('dl > div:nth-child(2)')!;
 
-    expect(text(profit)).toBe(
+    expect(text(kpi(element, 'Lucro total').parentElement)).toBe(
       'Lucro total − R$ 120,50 Variação − R$ 814,37 Lucro realizado + R$ 693,87',
     );
-    const [total, unrealized, realized] = profit.querySelectorAll(
-      'dd.text-numeric-lg, dd.text-body-sm',
+    expect(kpi(element, 'Lucro total').className).toContain('text-negative');
+    expect(kpi(element, 'Variação').className).toContain('text-negative');
+    expect(kpi(element, 'Lucro realizado').className).toContain('text-positive');
+  });
+
+  it('with only positions without quote, Patrimônio total shows the equity at cost with no note, as the Patrimônio block (D55, D68b)', async () => {
+    await open();
+    const element = await answer(
+      { ...LONGO, assetCount: 2 },
+      {
+        ...SUMMARY,
+        assetCount: 2,
+        totalCost: derived('6100', 'PORTFOLIO_TOTAL_COST'),
+        equity: derived('6100', 'PORTFOLIO_EQUITY'),
+        unrealizedProfit: derived('0', 'PORTFOLIO_UNREALIZED_PROFIT'),
+        unrealizedProfitPercent: derived('0', 'PORTFOLIO_UNREALIZED_PROFIT_PERCENT'),
+        totalProfit: derived('693.87', 'PORTFOLIO_TOTAL_PROFIT'),
+      },
+      POSITIONS.filter((p) => p.unavailableReason === 'NO_QUOTE'),
     );
-    expect(total.className).toContain('text-negative');
-    expect(unrealized.className).toContain('text-negative');
-    expect(realized.className).toContain('text-positive');
+
+    // The Patrimônio block flags "pelo custo" only in its ⓘ and in the fixed source line under its chart, whatever
+    // the quotes; the card has neither (D66a), so it shows the value alone.
+    expect(text(kpi(element, 'Patrimônio total').parentElement)).toBe(
+      'Patrimônio total R$ 6.100,00 Valor investido R$ 6.100,00',
+    );
   });
 
   it('without equity, total profit and unrealized profit from the API, the cards show "—" and keep the cost and the realized profit (D68b)', async () => {
@@ -302,11 +324,11 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
       returns: { total: LONGO.returns!.total, last12Months: year },
     });
 
-    const kpi = element.querySelector('dl > div:nth-child(4)')!;
-    expect(text(kpi)).toBe(
+    const twr = kpi(element, 'Rentabilidade 12 meses');
+    expect(text(twr.parentElement)).toBe(
       'Rentabilidade 12 meses − 1,70% 29/10/2025 a 29/10/2026 · CDI no período + 11,52%',
     );
-    expect(kpi.querySelector('dd')?.className).toContain('text-negative');
+    expect(twr.className).toContain('text-negative');
   });
 
   it('groups the open positions by class in the order of the API, with the market columns of B8 (D63)', async () => {
@@ -394,9 +416,9 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
     expect(cell('MXRF11', 6).querySelector('span')?.className).toContain('text-negative');
     expect(cell('PETR4', 6).querySelector('span')?.className).toContain('text-positive');
     // The "Lucro realizado" part of the Lucro total card (D68b).
-    const kpi = element.querySelector('dl > div:nth-child(2) dl > div:last-child dd')!;
-    expect(text(kpi)).toBe('− R$ 12,40');
-    expect(kpi.className).toContain('text-negative');
+    const realized = kpi(element, 'Lucro realizado');
+    expect(text(realized)).toBe('− R$ 12,40');
+    expect(realized.className).toContain('text-negative');
   });
 
   it('shows the same values in the mobile cards, at cost and "sem cotação" for crypto (handoff, mobile)', async () => {
@@ -622,7 +644,7 @@ describe('PortfolioDetailPage (frame 4, B6, B7; S1+: B8, B9, B10, B11)', () => {
 
     expect(element.textContent).toContain('Nenhuma operação ainda');
     expect(element.textContent).toContain('Esta carteira ainda não tem operações');
-    expect(text(element.querySelector('dl > div:nth-child(3)'))).toBe(
+    expect(text(kpi(element, 'Ativos em carteira').parentElement)).toBe(
       'Ativos em carteira 0 Nenhuma posição',
     );
     expect(element.querySelector('app-market-block')).toBeNull();

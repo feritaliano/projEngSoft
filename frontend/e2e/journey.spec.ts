@@ -2,9 +2,13 @@ import { Page, expect, test } from '@playwright/test';
 import {
   expectExplainers,
   expectNoExplainers,
+  explainers,
+  api,
   fill,
+  json,
   kpi,
   launch,
+  money,
   openLongoPrazo,
   positionRow,
   signIn,
@@ -93,6 +97,7 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await expect(petr4).toContainText(/150\s*R\$\s32,05\s*R\$\s4\.807,50\s*\+ R\$\s392,50/);
   await expectExplainers(petr4, 'Variação sobre o PM', '% da carteira');
   await expectNoExplainers(petr4, 'Preço médio (PM)', 'Custo total'); // D66b
+  await expect(explainers(petr4)).toHaveCount(2); // Variação sobre o PM, % da carteira
 
   // Edit the second buy to 36,00 (RN09): PM (3.005,00 + 3.605,00) / 200 = 33,05;
   // profit 2.000,00 − 5,00 − 1.652,50 = 342,50; cost 150 × 33,05 = 4.957,50.
@@ -172,7 +177,9 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
 test('the demo user sees "Longo prazo" with its totals and how the open total was calculated', async ({
   page,
 }) => {
+  const summaryResponse = api(page, /\/summary$/);
   await openLongoPrazo(page);
+  const totals = await json(summaryResponse);
 
   await expect(kpi(page, 'Valor investido')).toHaveText('R$ 16.151,27');
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 693,87');
@@ -194,6 +201,7 @@ test('the demo user sees "Longo prazo" with its totals and how the open total wa
   await info.click();
   const panel = page.getByRole('dialog', { name: 'Como foi calculado' });
   await expect(panel).toContainText('Patrimônio = soma do valor de mercado das posições abertas');
+  await expect(panel).toContainText(money(totals.equity.value));
   await expect(panel).toContainText('PETR4');
   await expect(panel).not.toContainText('WEGE3');
   await panel.getByRole('button', { name: 'Fechar' }).click();

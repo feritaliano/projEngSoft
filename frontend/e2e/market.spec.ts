@@ -5,6 +5,7 @@ import {
   decimal,
   expectExplainers,
   expectNoExplainers,
+  explainers,
   json,
   kpi,
   money,
@@ -125,6 +126,7 @@ test('the Detail shows the indicators, the market columns, the allocation and th
   );
   await expectExplainers(petr4Row, 'Variação sobre o PM', '% da carteira');
   await expectNoExplainers(petr4Row, 'Valor de mercado'); // D66b
+  await expect(explainers(petr4Row)).toHaveCount(2); // Variação sobre o PM, % da carteira
   const btc = positions.find((p) => p.asset.ticker === 'BTC')!;
   expect(btc.unavailableReason).toBe('NO_QUOTE');
   await expect(table.getByRole('row').filter({ hasText: 'BTC' })).toContainText(

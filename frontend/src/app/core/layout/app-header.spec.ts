@@ -151,19 +151,18 @@ describe('AppHeader', () => {
     const actions = button('Menu').parentElement as HTMLElement;
     const themeButton = () =>
       actions.querySelector<HTMLButtonElement>('button[aria-label^="Ativar tema"]')!;
-    const path = () => themeButton().querySelector('path')?.getAttribute('d');
 
     // One button for both layouts: in the same row as the user menu (desktop) and Menu (mobile).
     expect(actions.contains(button('Ana Lima'))).toBe(true);
     expect(themeButton().getAttribute('aria-label')).toBe('Ativar tema escuro');
-    expect(path()).toMatch(/^M15\.75 9\.59/); // moon
+    expect(themeButton().querySelector('app-icon[name="moon"]')).not.toBeNull();
 
     themeButton().click();
     await settle();
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
     expect(themeButton().getAttribute('aria-label')).toBe('Ativar tema claro');
-    expect(path()).toMatch(/^M12\.5 9/); // sun
+    expect(themeButton().querySelector('app-icon[name="sun"]')).not.toBeNull();
 
     themeButton().click();
     await settle();

@@ -39,7 +39,7 @@ export type IconName = keyof typeof ICONS;
 @Component({
   selector: 'app-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-flex shrink-0' },
+  host: { class: 'inline-flex shrink-0', '[attr.name]': 'name()' },
   template: `
     <svg
       aria-hidden="true"

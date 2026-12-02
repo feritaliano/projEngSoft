@@ -4,11 +4,13 @@ import { ThemeService } from './theme.service';
 describe('ThemeService (D65)', () => {
   const root = document.documentElement;
   let systemChange: ((event: { matches: boolean }) => void) | undefined;
+  let systemDark: boolean;
 
   beforeEach(() => {
     systemChange = undefined;
+    systemDark = false;
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
+      matches: systemDark,
       addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => {
         if (query === '(prefers-color-scheme: dark)') systemChange = listener;
       },
@@ -27,6 +29,13 @@ describe('ThemeService (D65)', () => {
     root.dataset['theme'] = 'dark';
 
     expect(TestBed.inject(ThemeService).theme()).toBe('dark');
+  });
+
+  it('with data-theme empty at startup (inline script did not run), applies the system theme', () => {
+    systemDark = true;
+
+    expect(TestBed.inject(ThemeService).theme()).toBe('dark');
+    expect(root.dataset['theme']).toBe('dark');
   });
 
   it('without a stored choice, follows a change of the system theme', () => {
@@ -55,13 +64,35 @@ describe('ThemeService (D65)', () => {
     expect(localStorage.getItem('theme')).toBe('light');
   });
 
-  it('with a choice, ignores the system theme', () => {
+  it('with a choice, ignores the system theme, also at startup without data-theme', () => {
     localStorage.setItem('theme', 'light');
+    systemDark = true;
     const service = TestBed.inject(ThemeService);
+    expect(service.theme()).toBe('light');
 
     systemChange?.({ matches: true });
     expect(service.theme()).toBe('light');
-    expect(root.dataset['theme']).toBeUndefined();
+    expect(root.dataset['theme']).toBe('light');
+  });
+
+  it('an invalid stored value counts as no choice: follows the system theme', () => {
+    localStorage.setItem('theme', 'blue');
+    const service = TestBed.inject(ThemeService);
+
+    systemChange?.({ matches: true });
+    expect(service.theme()).toBe('dark');
+    expect(root.dataset['theme']).toBe('dark');
+  });
+
+  it('a getItem that throws, without any toggle, follows a change of the system theme', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    const service = TestBed.inject(ThemeService);
+
+    systemChange?.({ matches: true });
+    expect(service.theme()).toBe('dark');
+    expect(root.dataset['theme']).toBe('dark');
   });
 
   it('a blocked localStorage does not break the toggle, and the choice still stops following the system', () => {

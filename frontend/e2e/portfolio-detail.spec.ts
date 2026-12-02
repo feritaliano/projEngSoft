@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   expectExplainers,
   expectNoExplainers,
+  explainers,
   kpi,
   money,
   openLongoPrazo,
@@ -72,6 +73,10 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
       'Valor de mercado (pelo custo)',
     );
   }
+  // Counted too: Variação sobre o PM and % da carteira on PETR4; only % da carteira without a quote (D55).
+  await expect(explainers(row('PETR4'))).toHaveCount(2);
+  await expect(explainers(row('BTC'))).toHaveCount(1);
+  await expect(explainers(row('Tesouro IPCA+ 2035'))).toHaveCount(1);
   // Regex, not 'Total': a string hasText ignores case and would also match "Custo total" in the header. The raw
   // text of the row starts with the template's whitespace, hence \s*.
   await expect(row(/^\s*Total/)).toContainText('R$ 16.151,27');
@@ -97,6 +102,38 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   await expect(closed.getByRole('row').filter({ hasText: 'WEGE3' })).toContainText(
     /0\s*—\s*—\s*\+ R\$\s412,80/,
   );
+});
+
+test('the Patrimônio and Rentabilidade acumulada cards share one height; an open table grows only its card (D66d)', async ({
+  page,
+}) => {
+  // 1280 px (Desktop Chrome): the two cards side by side (lg).
+  await openLongoPrazo(page);
+  const card = (name: string) =>
+    page
+      .locator('app-market-block')
+      .filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) });
+  const equity = card('Patrimônio');
+  const returns = card('Rentabilidade acumulada');
+  const height = async (block: typeof equity) => (await block.boundingBox())!.height;
+  const gap = async () => Math.abs((await height(equity)) - (await height(returns)));
+  await expect(page.getByRole('img', { name: /^Patrimônio e valor aplicado de/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Rentabilidade acumulada de/ })).toBeVisible();
+
+  // Closed: one height.
+  await expect.poll(gap).toBeLessThan(0.5);
+  const closed = await height(returns);
+
+  // Only the Patrimônio table open: it grows, the other keeps the closed height.
+  await equity.getByRole('button', { name: 'Ver tabela de dados' }).click();
+  await expect(equity.getByRole('table')).toBeVisible();
+  await expect.poll(() => height(equity)).toBeGreaterThan(closed + 1);
+  await expect.poll(async () => Math.abs((await height(returns)) - closed)).toBeLessThan(0.5);
+
+  // Both open: one height again.
+  await returns.getByRole('button', { name: 'Ver tabela de dados' }).click();
+  await expect(returns.getByRole('table')).toBeVisible();
+  await expect.poll(gap).toBeLessThan(0.5);
 });
 
 test('a portfolio without operations shows the empty Resumo and History', async ({ page }) => {

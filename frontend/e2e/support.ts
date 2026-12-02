@@ -77,6 +77,13 @@ export const expectExplainers = async (scope: Locator, ...labels: string[]) => {
   for (const label of labels) await expect(explainer(scope, label)).toBeVisible();
 };
 
+/**
+ * Every "Como foi calculado" trigger of the block, whatever the label. The checks by label pass with no trigger at all
+ * if a label is renamed; their count does not.
+ */
+export const explainers = (scope: Locator) =>
+  scope.getByRole('button', { name: /^Como foi calculado/ });
+
 /** The values that have no "Como foi calculado" (D66): no trigger of these labels in the block. */
 export const expectNoExplainers = async (scope: Locator, ...labels: string[]) => {
   for (const label of labels) await expect(explainer(scope, label)).toHaveCount(0);

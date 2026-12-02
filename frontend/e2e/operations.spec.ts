@@ -2,6 +2,7 @@ import { Page, expect, test } from '@playwright/test';
 import {
   expectExplainers,
   expectNoExplainers,
+  explainers,
   fill,
   kpi,
   launch,
@@ -82,6 +83,7 @@ test('launches a buy and a sell with profit through the form and sees the positi
   await expect(petr4).toContainText(/50\s*R\$\s30,05\s*R\$\s1\.502,50/);
   await expectExplainers(petr4, '% da carteira');
   await expectNoExplainers(petr4, 'Preço médio (PM)'); // D66b
+  await expect(explainers(petr4)).toHaveCount(2); // Variação sobre o PM, % da carteira
 });
 
 test('refuses to delete a buy a later sell needs (RN10) and deletes after the confirmation (C3)', async ({
