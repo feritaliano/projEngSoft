@@ -103,21 +103,17 @@ async function segmentNewFiis(
   segments: IngestFiiSegments,
   logger: Logger,
 ): Promise<void> {
+  const notUpdated =
+    'FII segments not updated: the catalog load stands; the daily run of the worker tries again';
   try {
     const outcome = await segments.afterCatalogLoad(new SystemClock().today());
     if (outcome.status === 'SUCCEEDED') {
       logger.log(outcome, 'FII segments updated');
     } else {
-      logger.error(
-        outcome,
-        'FII segments not updated: the catalog load stands; the daily run of the worker tries again',
-      );
+      logger.error(outcome, notUpdated);
     }
   } catch (err) {
-    logger.error(
-      { err },
-      'FII segments not updated: the catalog load stands; the daily run of the worker tries again',
-    );
+    logger.error({ err }, notUpdated);
   }
 }
 

@@ -67,22 +67,19 @@ export const launch = async (
 };
 
 /**
- * The "Como foi calculado" trigger of each label is in the block (B13). It is an icon without text, so the visible text
- * of a row does not show it: it is found by its accessible name, "Como foi calculado: {Rótulo}" (microcopy, section 1).
+ * The "Como foi calculado" trigger of a label in the block (B13). It is an icon without text, so the visible text of a
+ * row does not show it: it is found by its accessible name, "Como foi calculado: {Rótulo}" (microcopy, section 1).
  */
+const explainer = (scope: Locator, label: string) =>
+  scope.getByRole('button', { name: `Como foi calculado: ${label}`, exact: true });
+
 export const expectExplainers = async (scope: Locator, ...labels: string[]) => {
-  for (const label of labels)
-    await expect(
-      scope.getByRole('button', { name: `Como foi calculado: ${label}`, exact: true }),
-    ).toBeVisible();
+  for (const label of labels) await expect(explainer(scope, label)).toBeVisible();
 };
 
 /** The values that have no "Como foi calculado" (D66): no trigger of these labels in the block. */
 export const expectNoExplainers = async (scope: Locator, ...labels: string[]) => {
-  for (const label of labels)
-    await expect(
-      scope.getByRole('button', { name: `Como foi calculado: ${label}`, exact: true }),
-    ).toHaveCount(0);
+  for (const label of labels) await expect(explainer(scope, label)).toHaveCount(0);
 };
 
 export const positionRow = (page: Page, table: string, asset: string | RegExp) =>

@@ -25,7 +25,7 @@ import {
 } from './ingestion-runner';
 
 /** Bronze folder (data/raw/<folder>/<year>/). */
-export const CVM_FII_FOLDER = 'cvm-fii';
+const CVM_FII_FOLDER = 'cvm-fii';
 /** Tickers of each skip reason in the log, at most. */
 const EXAMPLES_PER_REASON = 10;
 

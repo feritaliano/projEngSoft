@@ -49,16 +49,14 @@ async function findEntry(path: string, name?: string): Promise<Entry> {
     await file.read(directory, 0, directorySize, tail.readUInt32LE(eocd + 16));
     let central = 0;
     for (let i = 0; ; i++) {
+      if (i >= entries) {
+        throw new SourceFileError(`${path} has no file ${name}`);
+      }
       if (
-        i >= entries ||
         central + CENTRAL_SIZE > directory.length ||
         directory.readUInt32LE(central) !== CENTRAL_SIGNATURE
       ) {
-        throw new SourceFileError(
-          i < entries
-            ? `${path} has a broken ZIP directory`
-            : `${path} has no file ${name}`,
-        );
+        throw new SourceFileError(`${path} has a broken ZIP directory`);
       }
       const nameLength = directory.readUInt16LE(central + 28);
       const entryName = directory.toString(

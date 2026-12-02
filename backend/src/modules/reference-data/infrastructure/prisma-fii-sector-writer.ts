@@ -40,6 +40,7 @@ export class PrismaFiiSectorWriter extends FiiSectorWriter {
       return Promise.resolve({ sectorsWritten: 0, cnpjsWritten: 0 });
     }
     const ids = assignments.map((a) => a.issuerId);
+    const segments = assignments.map((a) => a.segment);
     return this.prisma.$transaction(async (tx) => {
       // A top-level sector has parent NULL, which the unique (parent_id, name) does not cover: serialize the creation.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('fii-sectors'))`;
@@ -52,13 +53,13 @@ export class PrismaFiiSectorWriter extends FiiSectorWriter {
       await tx.$executeRaw`
         INSERT INTO sectors (parent_id, name)
         SELECT DISTINCT ${parentId}::uuid, v.name
-        FROM unnest(${assignments.map((a) => a.segment)}::text[]) AS v(name)
+        FROM unnest(${segments}::text[]) AS v(name)
         ON CONFLICT (parent_id, name) DO NOTHING`;
 
       // Only an empty sector or one of the FII segments is replaced: a B3 sector stays.
       const sectorsWritten = await tx.$executeRaw`
         UPDATE issuers i SET sector_id = s.id
-        FROM unnest(${ids}::uuid[], ${assignments.map((a) => a.segment)}::text[]) AS v(issuer_id, segment)
+        FROM unnest(${ids}::uuid[], ${segments}::text[]) AS v(issuer_id, segment)
         JOIN sectors s ON s.parent_id = ${parentId}::uuid AND s.name = v.segment
         WHERE i.id = v.issuer_id
           AND i.sector_id IS DISTINCT FROM s.id

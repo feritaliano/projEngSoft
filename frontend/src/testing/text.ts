@@ -8,11 +8,9 @@ export function text(element: Element | null | undefined): string {
     element!,
     NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
     (node) =>
-      node instanceof Element
-        ? node.matches('app-icon[name="info"]')
-          ? NodeFilter.FILTER_ACCEPT
-          : NodeFilter.FILTER_SKIP
-        : NodeFilter.FILTER_ACCEPT,
+      !(node instanceof Element) || node.matches('app-icon[name="info"]')
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP,
   );
   while (walker.nextNode()) {
     const node = walker.currentNode;

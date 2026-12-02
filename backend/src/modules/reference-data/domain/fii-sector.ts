@@ -2,20 +2,18 @@
 export const FII_SECTOR_PARENT = 'Fundos Imobiliários';
 
 /** The segments of D67, with the names of the seed. */
-export const FII_SEGMENTS = [
-  'Papel',
-  'FOF',
-  'Logística',
-  'Shoppings',
-  'Varejo',
-  'Lajes Corporativas',
-  'Residencial',
-  'Hospital',
-  'Hotel',
-  'Educacional',
-  'Híbrido',
-] as const;
-export type FiiSegment = (typeof FII_SEGMENTS)[number];
+export type FiiSegment =
+  | 'Papel'
+  | 'FOF'
+  | 'Logística'
+  | 'Shoppings'
+  | 'Varejo'
+  | 'Lajes Corporativas'
+  | 'Residencial'
+  | 'Hospital'
+  | 'Hotel'
+  | 'Educacional'
+  | 'Híbrido';
 
 /** A FII of the catalog with an ISIN, and its issuer. */
 export interface CatalogFii {
