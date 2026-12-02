@@ -3,6 +3,7 @@ import {
   api,
   date,
   decimal,
+  equityBlock,
   equityExplainer,
   expectExplainers,
   expectNoExplainers,
@@ -135,9 +136,7 @@ test('the Detail shows the indicators, the market columns, the allocation and th
   );
   // The equity and its ⓘ are in the Patrimônio block, not in a Total row of the table (D66b).
   await expect(equityExplainer(page)).toBeVisible();
-  await expect(
-    page.locator('app-market-block').filter({ has: equityExplainer(page) }),
-  ).toContainText(money(summary.equity.value));
+  await expect(equityBlock(page)).toContainText(money(summary.equity.value));
   const stocks = allocation.byClass.find((c: { assetType: string }) => c.assetType === 'STOCK');
   const stocksShare = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 1,
