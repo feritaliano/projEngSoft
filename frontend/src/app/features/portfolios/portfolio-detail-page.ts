@@ -16,7 +16,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 import {
   AssetType,
-  DerivedValue,
   PortfolioDto,
   PortfolioSummary,
   Position,
@@ -113,7 +112,7 @@ interface Detail {
           @case ('loading') {
             <div id="detail-loading" tabindex="-1" aria-busy="true" class="flex flex-col gap-4">
               @if (slow()) {
-                <div class="grid gap-4 md:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
+                <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5" aria-hidden="true">
                   @for (kpi of [1, 2, 3, 4, 5]; track kpi) {
                     <div
                       class="flex flex-col gap-2 rounded-lg border border-default bg-surface p-5"
@@ -156,30 +155,57 @@ interface Detail {
           @default {
             @if (detail(); as d) {
               @let returns = d.portfolio.returns;
-              <dl class="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+              <!-- D68: five columns only from xl; at 1024 px a card had no room for a value such as "+ R$ 1.286,10". -->
+              <dl class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+                <!-- D68b: Patrimônio total and Lucro total with their parts below; the sums come from the API, and a
+                     value it does not send shows "—", as the 12-month return does. -->
                 <div class="flex flex-col gap-1 rounded-lg border border-default bg-surface p-5">
-                  <dt class="text-label-md text-secondary">Custo total</dt>
+                  <dt class="text-label-md text-secondary">Patrimônio total</dt>
                   <dd class="text-numeric-lg tabular-nums text-primary">
-                    {{ money(d.summary.totalCost.value) }}
+                    {{ d.summary.equity ? money(d.summary.equity.value) : '—' }}
                   </dd>
                   <dd>
-                    <app-derived-value-explainer
-                      [value]="d.summary.totalCost"
-                      link="Como foi calculado"
-                    />
+                    <dl [class]="parts">
+                      <div class="flex flex-col">
+                        <dt class="text-caption text-secondary">Valor investido</dt>
+                        <dd class="text-body-sm tabular-nums text-primary">
+                          {{ money(d.summary.totalCost.value) }}
+                        </dd>
+                      </div>
+                    </dl>
                   </dd>
                 </div>
                 <div class="flex flex-col gap-1 rounded-lg border border-default bg-surface p-5">
-                  <dt class="text-label-md text-secondary">Lucro realizado</dt>
-                  @let profit = signedMoney(d.summary.realizedProfit.value);
-                  <dd class="text-numeric-lg tabular-nums" [class]="tone[profit.tone]">
-                    {{ profit.text }}
-                  </dd>
+                  <dt class="text-label-md text-secondary">Lucro total</dt>
+                  @if (d.summary.totalProfit; as total) {
+                    @let profit = signedMoney(total.value);
+                    <dd class="text-numeric-lg tabular-nums" [class]="tone[profit.tone]">
+                      {{ profit.text }}
+                    </dd>
+                  } @else {
+                    <dd class="text-numeric-lg tabular-nums text-primary">—</dd>
+                  }
                   <dd>
-                    <app-derived-value-explainer
-                      [value]="d.summary.realizedProfit"
-                      link="Como foi calculado"
-                    />
+                    <dl [class]="parts">
+                      <div class="flex flex-col">
+                        <dt class="text-caption text-secondary">Variação</dt>
+                        @if (d.summary.unrealizedProfit; as gain) {
+                          @let unrealized = signedMoney(gain.value);
+                          <dd class="text-body-sm tabular-nums" [class]="tone[unrealized.tone]">
+                            {{ unrealized.text }}
+                          </dd>
+                        } @else {
+                          <dd class="text-body-sm tabular-nums text-primary">—</dd>
+                        }
+                      </div>
+                      <div class="flex flex-col">
+                        <dt class="text-caption text-secondary">Lucro realizado</dt>
+                        @let realized = signedMoney(d.summary.realizedProfit.value);
+                        <dd class="text-body-sm tabular-nums" [class]="tone[realized.tone]">
+                          {{ realized.text }}
+                        </dd>
+                      </div>
+                    </dl>
                   </dd>
                 </div>
                 @if (returns?.total; as total) {
@@ -190,12 +216,6 @@ interface Detail {
                       {{ twr.text }}
                     </dd>
                     <dd class="text-caption text-secondary">{{ returnCaption(total, true) }}</dd>
-                    <dd>
-                      <app-derived-value-explainer
-                        [value]="total.value"
-                        link="Como foi calculado"
-                      />
-                    </dd>
                   </div>
                   <div class="flex flex-col gap-1 rounded-lg border border-default bg-surface p-5">
                     <dt class="text-label-md text-secondary">Rentabilidade 12 meses</dt>
@@ -206,12 +226,6 @@ interface Detail {
                       </dd>
                       <dd class="text-caption text-secondary">
                         {{ returnCaption(year, false) }}
-                      </dd>
-                      <dd>
-                        <app-derived-value-explainer
-                          [value]="year.value"
-                          link="Como foi calculado"
-                        />
                       </dd>
                     } @else {
                       <dd class="text-numeric-lg tabular-nums text-primary">—</dd>
@@ -251,8 +265,17 @@ interface Detail {
                   </p>
                 </section>
               } @else {
-                <div class="grid gap-4 lg:grid-cols-2">
+                <!-- D66d: with both tables closed or both open, the grid stretches the two cards to one height. With
+                     exactly one open they align to the top and keep the closed height as their minimum, so only the
+                     card with the table grows. -->
+                <div
+                  #charts
+                  class="grid gap-4 lg:grid-cols-2"
+                  [class.lg:items-start]="openTables() === 1"
+                  [style.--closed-height.px]="openTables() === 1 ? closedHeight : null"
+                >
                   <app-market-block
+                    class="lg:min-h-(--closed-height)"
                     heading="Patrimônio"
                     [status]="evolution.status()"
                     [slow]="evolution.slow()"
@@ -294,6 +317,7 @@ interface Detail {
                         [summary]="figure.summary"
                         [legend]="figure.legend"
                         [table]="figure.table"
+                        (openChange)="tableToggled($event, charts)"
                       >
                         <p class="text-caption text-secondary">
                           Fonte: B3 (fechamento do último pregão de cada mês). Renda fixa e cripto
@@ -304,6 +328,7 @@ interface Detail {
                   </app-market-block>
 
                   <app-market-block
+                    class="lg:min-h-(--closed-height)"
                     heading="Rentabilidade acumulada"
                     [status]="performance.status()"
                     [slow]="performance.slow()"
@@ -330,6 +355,7 @@ interface Detail {
                         [summary]="figure.summary"
                         [legend]="figure.legend"
                         [table]="figure.table"
+                        (openChange)="tableToggled($event, charts)"
                       >
                         @if (performance.data()?.total; as total) {
                           <ul class="flex flex-col gap-1 text-caption text-secondary">
@@ -462,28 +488,6 @@ interface Detail {
                           }
                         </tbody>
                       }
-                      <tfoot>
-                        <tr class="border-t border-default bg-canvas text-label-md text-primary">
-                          <th scope="row" class="sticky left-0 bg-canvas px-5 py-3 text-left">
-                            Total
-                          </th>
-                          <td></td>
-                          <td></td>
-                          <td class="px-3 py-3 text-right">
-                            {{ money(d.summary.totalCost.value) }}
-                          </td>
-                          <!-- The realized profit of the portfolio counts closed positions too: not a sum of these rows. -->
-                          <td></td>
-                          <td class="whitespace-nowrap px-3 py-3 text-right">
-                            @if (d.summary.equity; as equity) {
-                              {{ money(equity.value) }}
-                              <app-derived-value-explainer [value]="equity" />
-                            }
-                          </td>
-                          <td></td>
-                          <td class="px-5 py-3 text-right">100%</td>
-                        </tr>
-                      </tfoot>
                     </table>
                   </div>
                   <div class="flex flex-col gap-4 px-4 pb-4 md:hidden">
@@ -516,31 +520,28 @@ interface Detail {
 
               @if (closed().length) {
                 <section class="flex flex-col rounded-lg border border-default bg-surface">
-                  <div class="flex items-start gap-3 p-4 md:px-5">
-                    <app-icon
-                      name="open"
-                      class="mt-0.5 text-secondary transition-transform duration-150 ease-out motion-reduce:transition-none"
-                      [class.rotate-90]="showClosed()"
-                    />
-                    <div class="flex flex-1 flex-col gap-1">
-                      <h2 id="closed-title" class="text-heading-sm text-primary">
+                  <!-- The header opens and closes the section (D69a): the arrow points down closed, up open. -->
+                  <div class="flex flex-col gap-1 p-4 md:px-5">
+                    <h2 id="closed-title" class="text-heading-sm text-primary">
+                      <button
+                        type="button"
+                        aria-controls="closed-positions"
+                        [attr.aria-expanded]="showClosed()"
+                        class="inline-flex min-h-11 items-center gap-3 rounded-sm text-left md:min-h-6"
+                        (click)="showClosed.set(!showClosed())"
+                      >
+                        <app-icon
+                          name="open"
+                          class="text-secondary transition-transform duration-150 ease-out motion-reduce:transition-none"
+                          [class]="showClosed() ? '-rotate-90' : 'rotate-90'"
+                        />
                         Posições encerradas ({{ closed().length }})
-                      </h2>
-                      <p class="text-body-sm text-secondary">
-                        Ativos que você vendeu por completo. O lucro realizado deles entra no total
-                        da carteira.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-controls="closed-positions"
-                      aria-describedby="closed-title"
-                      [attr.aria-expanded]="showClosed()"
-                      class="min-h-11 rounded-sm px-2 text-label-md text-link hover:underline md:min-h-6"
-                      (click)="showClosed.set(!showClosed())"
-                    >
-                      {{ showClosed() ? 'Recolher' : 'Mostrar' }}
-                    </button>
+                      </button>
+                    </h2>
+                    <p class="text-body-sm text-secondary">
+                      Ativos que você vendeu por completo. O lucro realizado deles entra no total da
+                      carteira.
+                    </p>
                   </div>
                   <div id="closed-positions" [hidden]="!showClosed()">
                     <div class="hidden overflow-x-auto md:block">
@@ -548,23 +549,62 @@ interface Detail {
                         <caption class="sr-only">
                           Posições encerradas
                         </caption>
-                        <ng-container [ngTemplateOutlet]="columns" />
+                        <!-- Columns of the sales (D69b), titles centered (D66c), no ⓘ. -->
+                        <thead class="bg-subtle text-label-sm text-secondary">
+                          <tr class="border-y border-default">
+                            <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-center">
+                              Ativo
+                            </th>
+                            @for (column of closedColumns; track column) {
+                              <th scope="col" class="px-3 py-3 text-center last:pr-5">
+                                {{ column }}
+                              </th>
+                            }
+                          </tr>
+                        </thead>
                         <tbody>
-                          @for (row of closed(); track row.asset.id) {
-                            <ng-container
-                              [ngTemplateOutlet]="tableRow"
-                              [ngTemplateOutletContext]="{ $implicit: row }"
-                            />
+                          @for (row of closedRows(); track row.position.asset.id) {
+                            <tr class="border-t border-default text-numeric-md text-primary">
+                              <th
+                                scope="row"
+                                class="sticky left-0 bg-surface px-5 py-3 text-center font-normal *:justify-center"
+                              >
+                                <ng-container
+                                  [ngTemplateOutlet]="asset"
+                                  [ngTemplateOutletContext]="{ $implicit: row.position }"
+                                />
+                              </th>
+                              @for (cell of row.cells; track $index) {
+                                <td
+                                  class="whitespace-nowrap px-3 py-3 text-center last:pr-5"
+                                  [class]="cell.tone"
+                                >
+                                  {{ cell.text }}
+                                </td>
+                              }
+                            </tr>
                           }
                         </tbody>
                       </table>
                     </div>
                     <ul class="flex flex-col gap-3 px-4 pb-4 md:hidden">
-                      @for (row of closed(); track row.asset.id) {
-                        <ng-container
-                          [ngTemplateOutlet]="card"
-                          [ngTemplateOutletContext]="{ $implicit: row }"
-                        />
+                      @for (row of closedRows(); track row.position.asset.id) {
+                        <li class="flex flex-col gap-3 rounded-lg border border-default p-4">
+                          <ng-container
+                            [ngTemplateOutlet]="asset"
+                            [ngTemplateOutletContext]="{ $implicit: row.position }"
+                          />
+                          <dl class="grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
+                            @for (cell of row.cells; track $index) {
+                              <div>
+                                <dt class="text-caption text-secondary">
+                                  {{ closedColumns[$index] }}
+                                </dt>
+                                <dd class="text-numeric-md" [class]="cell.tone">{{ cell.text }}</dd>
+                              </div>
+                            }
+                          </dl>
+                        </li>
                       }
                     </ul>
                   </div>
@@ -576,17 +616,18 @@ interface Detail {
       </div>
     }
 
+    <!-- Titles and cells centered, each value under its title (D66c); the Ativo cell centers its block. -->
     <ng-template #columns>
       <thead class="bg-subtle text-label-sm text-secondary">
         <tr class="border-y border-default">
-          <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-left">Ativo</th>
-          <th scope="col" class="px-3 py-3 text-right">Quantidade</th>
-          <th scope="col" class="px-3 py-3 text-right">Preço médio</th>
-          <th scope="col" class="px-3 py-3 text-right">Custo total</th>
-          <th scope="col" class="px-3 py-3 text-right">Lucro realizado</th>
-          <th scope="col" class="px-3 py-3 text-right">Valor de mercado</th>
-          <th scope="col" class="px-3 py-3 text-right">Variação s/ PM</th>
-          <th scope="col" class="px-5 py-3 text-right">% da carteira</th>
+          <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-center">Ativo</th>
+          <th scope="col" class="px-3 py-3 text-center">Quantidade</th>
+          <th scope="col" class="px-3 py-3 text-center">Preço médio</th>
+          <th scope="col" class="px-3 py-3 text-center">Custo total</th>
+          <th scope="col" class="px-3 py-3 text-center">Lucro realizado</th>
+          <th scope="col" class="px-3 py-3 text-center">Valor de mercado</th>
+          <th scope="col" class="px-3 py-3 text-center">Variação s/ PM</th>
+          <th scope="col" class="px-5 py-3 text-center">% da carteira</th>
         </tr>
       </thead>
     </ng-template>
@@ -597,47 +638,38 @@ interface Detail {
       <!-- Top borders only: the table collapses them, and the last row meets the border of the card. -->
       <tr class="border-t border-default text-numeric-md text-primary">
         <!-- Handoff U5, 768–1023 px: the table scrolls inside the card with the Ativo column fixed. -->
-        <th scope="row" class="sticky left-0 bg-surface px-5 py-3 text-left font-normal">
+        <th
+          scope="row"
+          class="sticky left-0 bg-surface px-5 py-3 text-center font-normal *:justify-center"
+        >
           <ng-container
             [ngTemplateOutlet]="asset"
             [ngTemplateOutletContext]="{ $implicit: position }"
           />
         </th>
-        <td class="px-3 py-3 text-right">{{ quantity(position) }}</td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="px-3 py-3 text-center">{{ quantity(position) }}</td>
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           {{ moneyOrDash(position.averagePrice?.value) }}
-          <ng-container
-            [ngTemplateOutlet]="explain"
-            [ngTemplateOutletContext]="{ $implicit: position.averagePrice, position }"
-          />
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           {{ moneyOrDash(position.totalCost?.value) }}
-          <ng-container
-            [ngTemplateOutlet]="explain"
-            [ngTemplateOutletContext]="{ $implicit: position.totalCost, position }"
-          />
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right" [class]="tone[profit.tone]">
+        <td class="whitespace-nowrap px-3 py-3 text-center" [class]="tone[profit.tone]">
           {{ profit.text }}
-          <ng-container
-            [ngTemplateOutlet]="explain"
-            [ngTemplateOutletContext]="{ $implicit: position.realizedProfit, position }"
-          />
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           <ng-container
             [ngTemplateOutlet]="marketValue"
             [ngTemplateOutletContext]="{ $implicit: position }"
           />
         </td>
-        <td class="whitespace-nowrap px-3 py-3 text-right">
+        <td class="whitespace-nowrap px-3 py-3 text-center">
           <ng-container
             [ngTemplateOutlet]="change"
             [ngTemplateOutletContext]="{ $implicit: position }"
           />
         </td>
-        <td class="whitespace-nowrap px-5 py-3 text-right">
+        <td class="whitespace-nowrap px-5 py-3 text-center">
           @if (position.portfolioWeight; as weight) {
             {{ percent(weight.value, 1) }}
             <app-derived-value-explainer [value]="weight" [asset]="position.asset" />
@@ -665,30 +697,18 @@ interface Detail {
             <dt class="text-caption text-secondary">Preço médio</dt>
             <dd class="text-numeric-md text-primary">
               {{ moneyOrDash(position.averagePrice?.value) }}
-              <ng-container
-                [ngTemplateOutlet]="explain"
-                [ngTemplateOutletContext]="{ $implicit: position.averagePrice, position }"
-              />
             </dd>
           </div>
           <div>
             <dt class="text-caption text-secondary">Custo total</dt>
             <dd class="text-numeric-md text-primary">
               {{ moneyOrDash(position.totalCost?.value) }}
-              <ng-container
-                [ngTemplateOutlet]="explain"
-                [ngTemplateOutletContext]="{ $implicit: position.totalCost, position }"
-              />
             </dd>
           </div>
           <div>
             <dt class="text-caption text-secondary">Lucro realizado</dt>
             <dd class="text-numeric-md" [class]="tone[profit.tone]">
               {{ profit.text }}
-              <ng-container
-                [ngTemplateOutlet]="explain"
-                [ngTemplateOutletContext]="{ $implicit: position.realizedProfit, position }"
-              />
             </dd>
           </div>
           <div>
@@ -716,12 +736,11 @@ interface Detail {
     </ng-template>
 
     <!-- Valor de mercado (B8): at cost without quote, with the small label "pelo custo" (D55; the card says it in its
-         label instead); "—" when closed. -->
+         label instead); "—" without a value. Like Preço médio, Custo total and Lucro realizado, no ⓘ (D66b). -->
     <ng-template #marketValue let-row let-compact="compact">
       @let position = asPosition(row);
       @if (position.marketValue; as value) {
         {{ money(value.value) }}
-        <app-derived-value-explainer [value]="value" [asset]="position.asset" />
         @if (noQuote(position) && !compact) {
           <span class="block text-caption text-secondary">pelo custo</span>
         }
@@ -741,13 +760,6 @@ interface Detail {
         <span class="text-body-sm text-secondary">sem cotação</span>
       } @else {
         <span class="text-primary">—</span>
-      }
-    </ng-template>
-
-    <!-- The ⓘ of a value of the row (B13); a closed position has no PM nor cost (RN08), so no ⓘ. -->
-    <ng-template #explain let-value let-row="position">
-      @if (asDerived(value); as derived) {
-        <app-derived-value-explainer [value]="derived" [asset]="asPosition(row).asset" />
       }
     </ng-template>
 
@@ -789,6 +801,9 @@ export class PortfolioDetailPage {
   protected readonly slow = signal(false);
   protected readonly showClosed = signal(false);
   protected readonly byClass = signal(true);
+  /** Open data tables of the Patrimônio and Rentabilidade cards, and their height measured with both closed (D66d). */
+  protected readonly openTables = signal(0);
+  protected closedHeight = 0;
 
   /** The market blocks (S1+), each with its own call, loading and error; loaded after the screen's calls, only with operations. */
   protected readonly evolution = remote(() => this.service.evolution(this.id));
@@ -831,6 +846,31 @@ export class PortfolioDetailPage {
   protected readonly closed = computed(
     () => this.detail()?.positions.filter((p) => p.status === 'CLOSED') ?? [],
   );
+  /** The closed positions by their sales (D69b): the numbers come from the API, the row only formats them. */
+  protected readonly closedColumns = [
+    'Qtd. vendida',
+    'Preço médio',
+    'Preço médio de venda',
+    'Custos',
+    'Lucro realizado',
+  ];
+  protected readonly closedRows = computed(() =>
+    this.closed().map((position) => {
+      const { sales } = position;
+      const profit = formatSignedMoney(position.realizedProfit.value);
+      const plain = (text: string) => ({ text, tone: TONE_CLASS.neutral });
+      return {
+        position,
+        cells: [
+          plain(sales ? formatQuantity(sales.quantity, position.asset.assetType) : '—'),
+          plain(this.moneyOrDash(sales?.averageCost)),
+          plain(this.moneyOrDash(sales?.averagePrice)),
+          plain(this.moneyOrDash(sales?.costs)),
+          { text: profit.text, tone: TONE_CLASS[profit.tone] },
+        ],
+      };
+    }),
+  );
   protected readonly closedCaption = computed(() => {
     const count = this.closed().length;
     if (count) return plural(count, 'posição encerrada', 'posições encerradas');
@@ -842,6 +882,8 @@ export class PortfolioDetailPage {
     { byClass: false, label: 'Por setor' },
   ];
   protected readonly tone = TONE_CLASS;
+  /** The parts under Patrimônio total and Lucro total (D68b): stacked on mobile, side by side when they fit. */
+  protected readonly parts = 'flex flex-col gap-1 md:flex-row md:flex-wrap md:gap-x-4';
   protected readonly money = formatMoney;
   protected readonly percent = formatPercent;
   protected readonly date = formatDate;
@@ -854,13 +896,12 @@ export class PortfolioDetailPage {
   protected readonly plural = plural;
   protected readonly classOf = (type: AssetType) => ASSET_TYPE[type];
   protected readonly asPosition = (row: Position) => row;
-  protected readonly asDerived = (value: DerivedValue | null) => value;
   protected readonly name = (row: Position) => assetName(row.asset);
   protected readonly hasPage = (row: Position) => hasAssetPage(row.asset.assetType);
   protected readonly quantity = (row: Position) =>
     formatQuantity(row.quantity, row.asset.assetType);
   protected readonly noQuote = (row: Position) => row.unavailableReason === 'NO_QUOTE';
-  /** Closed position: average price and total cost come null (RN08). */
+  /** "—" for a number the API leaves null. */
   protected readonly moneyOrDash = (value?: string) => (value ? formatMoney(value) : '—');
   /** "Ações · 39,7% da carteira" once the allocation came (B9); the class name alone until then. */
   protected readonly groupTitle = (type: AssetType) => {
@@ -875,6 +916,17 @@ export class PortfolioDetailPage {
       this.request?.unsubscribe();
     });
     this.load();
+  }
+
+  /**
+   * Measured whenever a table opens with both closed, before it renders, while the stretched row still has the closed
+   * height.
+   */
+  protected tableToggled(open: boolean, charts: HTMLElement): void {
+    if (open && this.openTables() === 0) {
+      this.closedHeight = (charts.firstElementChild as HTMLElement).offsetHeight;
+    }
+    this.openTables.update((count) => count + (open ? 1 : -1));
   }
 
   protected retry(): void {

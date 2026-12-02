@@ -1,5 +1,9 @@
 import { Page, expect, test } from '@playwright/test';
 import {
+  equityExplainer,
+  expectExplainers,
+  expectNoExplainers,
+  explainers,
   fill,
   kpi,
   launch,
@@ -76,9 +80,11 @@ test('launches a buy and a sell with profit through the form and sees the positi
 
   await page.getByRole('link', { name: 'Ver carteira' }).click();
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 492,50');
-  await expect(positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4')).toContainText(
-    /50\s*R\$\s30,05\s*ⓘ\s*R\$\s1\.502,50/,
-  );
+  const petr4 = positionRow(page, 'Posições abertas, agrupadas por classe', 'PETR4');
+  await expect(petr4).toContainText(/50\s*R\$\s30,05\s*R\$\s1\.502,50/);
+  await expectExplainers(petr4, '% da carteira');
+  await expectNoExplainers(petr4, 'Preço médio (PM)'); // D66b
+  await expect(explainers(petr4)).toHaveCount(2); // Variação sobre o PM, % da carteira
 });
 
 test('refuses to delete a buy a later sell needs (RN10) and deletes after the confirmation (C3)', async ({
@@ -227,11 +233,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     await openLongoPrazo(page);
-    await page
-      .getByRole('button', { name: 'Como foi calculado: Lucro realizado da carteira' })
-      .click();
+    // The equity of the Patrimônio block: the indicators have no "Como foi calculado" since D66a.
+    await equityExplainer(page).click();
     const panel = page.getByRole('dialog', { name: 'Como foi calculado' });
-    await expect(panel).toContainText('WEGE3');
+    await expect(panel).toContainText('PETR4');
     // After the 200 ms fade-in: mid-fade, axe measures blended colors (4.4:1 seen in CI on #52).
     await expect(panel).toHaveCSS('opacity', '1');
     expect(await seriousViolations(page)).toEqual([]);

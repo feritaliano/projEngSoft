@@ -47,6 +47,9 @@ describe('DerivedValueExplainer (C1)', () => {
     const { trigger, dialog } = await render();
 
     expect(trigger.getAttribute('aria-label')).toBe('Como foi calculado: Custo total');
+    // The ⓘ is the Material "info" icon, not a glyph that depends on the font.
+    expect(trigger.querySelector('app-icon[name="info"] svg')).not.toBeNull();
+    expect(trigger.textContent?.trim()).toBe('');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('aria-controls')).toBe(dialog.id);
     expect(dialog.open).toBe(false);
@@ -112,6 +115,32 @@ describe('DerivedValueExplainer (C1)', () => {
     expect(cancel.defaultPrevented).toBe(true);
     expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(trigger);
+  });
+
+  // jsdom has no Tailwind nor layout: this checks the classes; the E2E of the asset page measures the panel.
+  it('wraps its text at its own edge even inside a nowrap table cell, scrolling only down', async () => {
+    const { dialog } = await render();
+
+    expect(dialog.classList).toContain('whitespace-normal'); // the cell's whitespace-nowrap is inherited
+    expect(dialog.classList).toContain('wrap-break-word'); // a long account breaks anywhere if it must
+    expect(dialog.classList).toContain('overflow-x-hidden');
+    expect(dialog.classList).toContain('overflow-y-auto');
+  });
+
+  it('centers the icon on the text beside it, not on its baseline', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('app-derived-value-explainer')!.classList).toContain(
+      'align-middle',
+    );
+  });
+
+  it('lets the label of an input shrink beside its value instead of pushing the panel wider', async () => {
+    const { dialog, open } = await render();
+    await open();
+
+    const row = dialog.querySelector('li') as HTMLElement;
+    expect((row.firstElementChild as HTMLElement).classList).toContain('min-w-0');
   });
 
   it('S1+: fills the group of the label and shows the notes after the explanation (13.3, 13.4)', async () => {

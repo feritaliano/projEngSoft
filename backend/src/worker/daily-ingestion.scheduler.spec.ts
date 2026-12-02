@@ -8,6 +8,7 @@ import {
   IBOV_TEXT,
   IPCA_TEXT,
 } from '../../test/factories/market-files.factory';
+import { cvmFiiZip } from '../../test/factories/cvm-fii-files.factory';
 import {
   closeOn,
   cotahistOf,
@@ -15,6 +16,7 @@ import {
   EXCERPT_CATALOG,
   FakeMarketSources,
   FakeSourceLocks,
+  InMemoryFiiSectorWriter,
   InMemoryIndexValueWriter,
   InMemoryIngestionRuns,
   InMemoryLatestCloseDate,
@@ -23,6 +25,7 @@ import {
 } from '../../test/fakes/ingestion-fakes';
 import type { WorkerEnv } from '../config/env';
 import { DailyIngestion } from '../modules/ingestion/application/daily-ingestion.use-case';
+import { IngestFiiSegments } from '../modules/ingestion/application/ingest-fii-segments.use-case';
 import { IngestIndexes } from '../modules/ingestion/application/ingest-indexes.use-case';
 import { IngestQuotes } from '../modules/ingestion/application/ingest-quotes.use-case';
 import { IngestionRunner } from '../modules/ingestion/application/ingestion-runner';
@@ -91,6 +94,13 @@ describe('DailyIngestionScheduler (K6, fake clock)', () => {
       new IngestIndexes(runner, sources, raw, new InMemoryIndexValueWriter()),
       runs,
       new InMemoryLatestCloseDate(quotes),
+      new IngestFiiSegments(
+        runner,
+        sources,
+        raw,
+        new InMemoryFiiSectorWriter(),
+        runs,
+      ),
     );
     runSpy = jest.spyOn(daily, 'run');
     sources.answers.set(
@@ -100,6 +110,10 @@ describe('DailyIngestionScheduler (K6, fake clock)', () => {
     sources.answers.set('ibov:2026', download('IBOV_2026.csv', IBOV_TEXT));
     sources.answers.set('sgs:CDI', download('cdi.json', CDI_TEXT, 'utf8'));
     sources.answers.set('sgs:IPCA', download('ipca.json', IPCA_TEXT, 'utf8'));
+    sources.answers.set('cvm-fii:2026', {
+      fileName: 'inf_mensal_fii_2026.zip',
+      bytes: cvmFiiZip(2026),
+    });
   });
 
   afterEach(() => {
@@ -121,6 +135,7 @@ describe('DailyIngestionScheduler (K6, fake clock)', () => {
       ['B3_IBOV', 'SUCCEEDED'],
       ['BCB_SGS_CDI', 'SUCCEEDED'],
       ['BCB_SGS_IPCA', 'SUCCEEDED'],
+      ['CVM_FII_MONTHLY', 'SUCCEEDED'],
     ]);
     expect(registry.doesExist('timeout', RETRY_TIMEOUT)).toBe(false);
     expect(registry.doesExist('timeout', DAILY_TIMEOUT)).toBe(true);
@@ -199,7 +214,16 @@ describe('DailyIngestionScheduler (K6, fake clock)', () => {
 
     expect(ranDays()).toEqual([
       ['2026-11-25', 'all'],
-      ['2026-11-25', ['B3_COTAHIST', 'B3_IBOV', 'BCB_SGS_CDI', 'BCB_SGS_IPCA']],
+      [
+        '2026-11-25',
+        [
+          'B3_COTAHIST',
+          'B3_IBOV',
+          'BCB_SGS_CDI',
+          'BCB_SGS_IPCA',
+          'CVM_FII_MONTHLY',
+        ],
+      ],
     ]);
   });
 

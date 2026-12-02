@@ -69,7 +69,7 @@ const QUANTITIES = ['quantityBefore', 'quantityBought', 'quantity', 'quantitySol
 const AVERAGE_PRICES = ['avgPriceBefore', 'avgPrice', 'avgPriceAtSale'];
 const FACTORS = ['startQuota', 'endQuota', 'startFactor', 'endFactor'];
 const POINTS = ['startValue', 'endValue'];
-const SIGNED_INPUTS = ['dayChange', 'unrealizedProfit'];
+const SIGNED_INPUTS = ['dayChange', 'unrealizedProfit', 'realizedProfit'];
 
 /** A value as its formula shows it (13.1): R$, R$ with sign, % or % with sign, with the tone for the color. */
 function shown(value: string, format: FormulaText['format']): { value: string; tone: Tone } {

@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { kpi, openLongoPrazo, seriousViolations, signIn, tabs } from './support';
+import {
+  decimal,
+  expectExplainers,
+  expectNoExplainers,
+  explainers,
+  kpi,
+  money,
+  openLongoPrazo,
+  seq,
+  seriousViolations,
+  signIn,
+  signedMoney,
+  tabs,
+} from './support';
 
 // Against the real API and the seed (job e2e). "Longo prazo" of the demo user = handoff, "Massa das telas 3 e 4":
 // 11 operations, 6 open positions and WEGE3 closed.
@@ -8,6 +21,7 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   page,
 }) => {
   const summaryResponse = page.waitForResponse((r) => r.url().endsWith('/summary'));
+  const positionsResponse = page.waitForResponse((r) => r.url().endsWith('/positions'));
   await openLongoPrazo(page);
 
   // The API and the screen agree: the API sends full precision (the fixed income cost is 1999.99999…) and the screen
@@ -22,29 +36,50 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
     'aria-current',
     'page',
   );
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 16.151,27');
+  // D68b: Patrimônio total over Valor investido; Lucro total over its parts. The market numbers follow the last close
+  // of the seed, so they are checked against the API: the screen only formats them.
+  await expect(kpi(page, 'Patrimônio total')).toHaveText(money(summary.equity.value));
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 16.151,27');
+  await expect(kpi(page, 'Lucro total')).toHaveText(signedMoney(summary.totalProfit.value));
+  await expect(kpi(page, 'Variação')).toHaveText(signedMoney(summary.unrealizedProfit.value));
   await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 693,87');
   await expect(kpi(page, 'Ativos em carteira')).toHaveText(/^6\s*1 posição encerrada$/);
+  // D66a: the indicators of the top have no "Como foi calculado".
+  for (const label of [
+    'Patrimônio total',
+    'Lucro total',
+    'Rentabilidade total',
+    'Rentabilidade 12 meses',
+  ])
+    await expect(kpi(page, label).locator('..').getByRole('button')).toHaveCount(0);
 
   const open = page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' });
-  // Header + 5 class groups + 6 assets + Total: no asset more, none less.
-  await expect(open.getByRole('row')).toHaveCount(13);
+  // Header + 5 class groups + 6 assets, no Total row (D66b): no asset more, none less.
+  await expect(open.getByRole('row')).toHaveCount(12);
   const row = (name: string | RegExp) => open.getByRole('row').filter({ hasText: name });
-  await expect(row('PETR4')).toContainText(
-    /100\s*R\$\s32,03\s*ⓘ\s*R\$\s3\.203,27\s*ⓘ\s*\+ R\$\s293,47/,
-  );
-  await expect(row('ITSA4')).toContainText(/300\s*R\$\s9,87\s*ⓘ\s*R\$\s2\.961,00\s*ⓘ\s*R\$\s0,00/);
-  await expect(row('BOVA11')).toContainText(/20\s*R\$\s118,45\s*ⓘ\s*R\$\s2\.369,00/);
-  await expect(row('MXRF11')).toContainText(
-    /150\s*R\$\s10,12\s*ⓘ\s*R\$\s1\.518,00\s*ⓘ\s*− R\$\s12,40/,
-  );
-  await expect(row('Tesouro IPCA+ 2035')).toContainText(
-    /0,52\s*R\$\s3\.846,15\s*ⓘ\s*R\$\s2\.000,00/,
-  );
-  await expect(row('BTC')).toContainText(/0,0125\s*R\$\s328\.000,00\s*ⓘ\s*R\$\s4\.100,00/);
-  // Regex, not 'Total': a string hasText ignores case and would also match "Custo total" in the header. The raw
-  // text of the row starts with the template's whitespace, hence \s*.
-  await expect(row(/^\s*Total/)).toContainText('R$ 16.151,27');
+  await expect(row('PETR4')).toContainText(/100\s*R\$\s32,03\s*R\$\s3\.203,27\s*\+ R\$\s293,47/);
+  await expect(row('ITSA4')).toContainText(/300\s*R\$\s9,87\s*R\$\s2\.961,00\s*R\$\s0,00/);
+  await expect(row('BOVA11')).toContainText(/20\s*R\$\s118,45\s*R\$\s2\.369,00/);
+  await expect(row('MXRF11')).toContainText(/150\s*R\$\s10,12\s*R\$\s1\.518,00\s*− R\$\s12,40/);
+  await expect(row('Tesouro IPCA+ 2035')).toContainText(/0,52\s*R\$\s3\.846,15\s*R\$\s2\.000,00/);
+  await expect(row('BTC')).toContainText(/0,0125\s*R\$\s328\.000,00\s*R\$\s4\.100,00/);
+  // The ⓘ of the % da carteira of each row (B13), icons found by name; PM, cost, realized profit and market value
+  // have none (D66b).
+  for (const asset of ['PETR4', 'ITSA4', 'BOVA11', 'MXRF11', 'Tesouro IPCA+ 2035', 'BTC']) {
+    await expectExplainers(row(asset), '% da carteira');
+    await expectNoExplainers(
+      row(asset),
+      'Preço médio (PM)',
+      'Custo total',
+      'Lucro realizado',
+      'Valor de mercado',
+      'Valor de mercado (pelo custo)',
+    );
+  }
+  // Counted too: Variação sobre o PM and % da carteira on PETR4; only % da carteira without a quote (D55).
+  await expect(explainers(row('PETR4'))).toHaveCount(2);
+  await expect(explainers(row('BTC'))).toHaveCount(1);
+  await expect(explainers(row('Tesouro IPCA+ 2035'))).toHaveCount(1);
   await expect(row('WEGE3')).toHaveCount(0);
   // Groups by the market value of the class, highest first (D63, D64a; fixed income and crypto at cost): Ações,
   // Cripto, ETFs, Renda fixa, FIIs at the last close of the seed. A class without positions (BDRs) does not show.
@@ -54,19 +89,76 @@ test('shows the totals and the positions of "Longo prazo" as the API computes th
   await expect(page.getByRole('button', { name: 'Carteira ideal' })).toHaveCount(0);
   await expect(tabs(page).getByRole('link', { name: 'Proventos' })).toHaveCount(0);
 
-  // Closed positions start collapsed (D41).
-  const toggle = page.getByRole('button', { name: 'Mostrar' });
+  // Closed positions start collapsed (D41) and open by their header (D69a).
+  const toggle = page.getByRole('button', { name: 'Posições encerradas' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Mostrar' })).toHaveCount(0);
   const closed = page.getByRole('table', { name: 'Posições encerradas' });
   await expect(closed).toBeHidden();
   await toggle.click();
-  await expect(page.getByRole('button', { name: 'Recolher' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // D69b: the columns of the sales, as the API sends them; the four numbers and the profit they add up to, no ⓘ.
+  await expect(closed.getByRole('columnheader')).toHaveText([
+    'Ativo',
+    'Qtd. vendida',
+    'Preço médio',
+    'Preço médio de venda',
+    'Custos',
+    'Lucro realizado',
+  ]);
+  const positions: {
+    asset: { ticker: string | null };
+    sales: { quantity: string; averageCost: string; averagePrice: string; costs: string } | null;
+    realizedProfit: { value: string };
+  }[] = await (await positionsResponse).json();
+  const wege3 = positions.find((p) => p.asset.ticker === 'WEGE3')!;
+  const sales = wege3.sales!;
+  const closedRow = closed.getByRole('row').filter({ hasText: 'WEGE3' });
+  await expect(closedRow).toContainText(
+    seq(
+      new Intl.NumberFormat('pt-BR').format(decimal(sales.quantity)),
+      money(sales.averageCost),
+      money(sales.averagePrice),
+      money(sales.costs),
+      signedMoney(wege3.realizedProfit.value),
+    ),
   );
-  await expect(closed.getByRole('row').filter({ hasText: 'WEGE3' })).toContainText(
-    /0\s*—\s*—\s*\+ R\$\s412,80/,
-  );
+  await expect(explainers(closedRow)).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(closed).toBeHidden();
+});
+
+test('the Patrimônio and Rentabilidade acumulada cards share one height; an open table grows only its card (D66d)', async ({
+  page,
+}) => {
+  // 1280 px (Desktop Chrome): the two cards side by side (lg).
+  await openLongoPrazo(page);
+  const card = (name: string) =>
+    page
+      .locator('app-market-block')
+      .filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) });
+  const equity = card('Patrimônio');
+  const returns = card('Rentabilidade acumulada');
+  const height = async (block: typeof equity) => (await block.boundingBox())!.height;
+  const gap = async () => Math.abs((await height(equity)) - (await height(returns)));
+  await expect(page.getByRole('img', { name: /^Patrimônio e valor aplicado de/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Rentabilidade acumulada de/ })).toBeVisible();
+
+  // Closed: one height.
+  await expect.poll(gap).toBeLessThan(0.5);
+  const closed = await height(returns);
+
+  // Only the Patrimônio table open: it grows, the other keeps the closed height.
+  await equity.getByRole('button', { name: 'Ver tabela de dados' }).click();
+  await expect(equity.getByRole('table')).toBeVisible();
+  await expect.poll(() => height(equity)).toBeGreaterThan(closed + 1);
+  await expect.poll(async () => Math.abs((await height(returns)) - closed)).toBeLessThan(0.5);
+
+  // Both open: one height again.
+  await returns.getByRole('button', { name: 'Ver tabela de dados' }).click();
+  await expect(returns.getByRole('table')).toBeVisible();
+  await expect.poll(gap).toBeLessThan(0.5);
 });
 
 test('a portfolio without operations shows the empty Resumo and History', async ({ page }) => {
@@ -77,7 +169,7 @@ test('a portfolio without operations shows the empty Resumo and History', async 
   await expect(
     page.getByRole('heading', { name: 'Esta carteira ainda não tem operações' }),
   ).toBeVisible();
-  await expect(kpi(page, 'Custo total')).toHaveText('R$ 0,00');
+  await expect(kpi(page, 'Valor investido')).toHaveText('R$ 0,00');
 
   await tabs(page).getByRole('link', { name: 'Histórico' }).click();
   await expect(
@@ -176,7 +268,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     await openLongoPrazo(page);
-    await page.getByRole('button', { name: 'Mostrar' }).click();
+    await page.getByRole('button', { name: 'Posições encerradas' }).click();
     await expect(page.getByRole('table', { name: 'Posições encerradas' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
 

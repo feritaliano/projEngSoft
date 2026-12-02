@@ -317,6 +317,18 @@ Eventos marcados no campo `ESPECI` do COTAHIST (sufixo depois da espécie) para 
 
 **Aviso para o K7 (decisão da usuária, 26/11/2026):** as posições de BBDC4 ("Dividendos", demo@carteirab3.dev, 200) e SMAL11 ("Aposentadoria", henrique.costa@example.com, 200) atravessam as quedas sem marca de 26/10/2026. O seed não muda: os fechamentos são os do COTAHIST, sem evento registrado na fonte, e entram no valor de mercado e na rentabilidade como variação de preço (sem o E1, D64b).
 
+### 6.3 Segmento dos FIIs (D67, seção 1.2 e 1.3 do `inserts.sql`)
+
+Em `data/raw/cvm-fii/` (fora do Git), baixados em 31/10/2026; referência até 09/2026.
+
+| Arquivo | URL exata | SHA-256 | Registros (geral = ativo_passivo) | Alimenta |
+|---|---|---|---|---|
+| `inf_mensal_fii_2024.zip` | `https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_2024.zip` | `6a21788059b1dd8425d4d4b25d26a80409206004516a7a948d7277c6150dac7d` | 11.976 | `issuers.sector_id` dos FIIs (segmento-folha sob "Fundos Imobiliários") |
+| `inf_mensal_fii_2025.zip` | mesma URL com `2025` | `d43b27fb6e027abe0036ddca4872f85da57517025aa07f2c82870b35429ef296` | 13.678 | idem |
+| `inf_mensal_fii_2026.zip` | mesma URL com `2026` | `242a3dbb57f1da78be2e2eb29b7447d6515317735f1fa4403acbb52a85cef7f0` | 11.735 | idem |
+
+Gerado por `node database/scripts/fii-segments.mjs <CNPJs> data/raw/cvm-fii/inf_mensal_fii_{2024,2025,2026}` (regra e colunas no comentário da seção 1.3 do `inserts.sql`); o arquivo extra da seção 1 (12/11/2026) dá o mesmo resultado. O informe mais recente dos 9 FIIs do seed é o de 09/2026. `Segmento_Atuacao` desde 08/2025 (layout da CVM 175): Multicategoria, Outros, Logística, Shoppings, Residencial, Escritórios, Hospital, Hotel, Varejo, Educacional, Lajes Corporativas, Híbrido e vazio; até 07/2025 havia também "Títulos e Val. Mob.", que a D67 manda para Híbrido quando a composição não decide. Resultado: Papel 2 (MXRF11, KNCR11; composição), Shoppings 2 (XPML11, VISC11; segmento declarado), Logística 2 (HGLG11, BTLG11) e Varejo 1 (HGRU11), os três pela correção manual da D67d (tabela `MANUAL` do script), Híbrido 2 (KNRI11, FTCE11).
+
 ## 7. Classes de ação fora de `share_class` (BD-3, D64)
 
 Arquivo: `data/raw/b3-instrumentos/InstrumentsConsolidatedFile_20261030.csv` ("Status do Arquivo: Final", 89.059 linhas, SHA-256 `74948058ca4a26d9890a86e9cb6f82688c367f32cc57daebeba96c77a9f83f31`), lido pelo parser do K5 na versão do PR #45, antes da mudança do BD-3 (`backend/src/modules/ingestion/domain/instruments-file.ts`), com o COTAHIST de 30/10 para os FIIs.

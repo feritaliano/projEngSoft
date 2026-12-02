@@ -230,10 +230,12 @@ export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[]
                 <ng-container [ngTemplateOutlet]="createForm" />
               </section>
             }
+            <!-- D68: one card per row, always. Each card is one line from lg; below lg it is stacked (the name had ~6 px
+                 at 768 px beside the 520 px figures). -->
             <ul class="flex flex-col gap-3">
               @for (portfolio of portfolios(); track portfolio.id) {
                 <li
-                  class="relative flex flex-col gap-3 rounded-lg border border-default bg-surface p-4 transition-colors duration-150 ease-out hover:border-strong link-focus:outline-2 link-focus:outline-offset-2 link-focus:outline-focus md:flex-row md:items-center md:gap-6 md:p-5"
+                  class="relative flex flex-col gap-3 rounded-lg border border-default bg-surface p-4 transition-colors duration-150 ease-out hover:border-strong link-focus:outline-2 link-focus:outline-offset-2 link-focus:outline-focus md:p-5 lg:flex-row lg:items-center lg:gap-6"
                 >
                   <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <a
@@ -251,7 +253,7 @@ export function returnCells(returns: PortfolioReturns | undefined): ReturnCell[]
                     </p>
                   } @else {
                     <!-- No ⓘ on the card: the calculation is in the Detail (handoff, S1+). -->
-                    <dl class="grid grid-cols-2 gap-x-6 gap-y-3 md:w-130 md:grid-cols-3">
+                    <dl class="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-3 lg:w-130">
                       <div class="col-span-2 flex flex-col md:col-span-1">
                         <dt class="text-caption text-secondary">Patrimônio</dt>
                         <dd class="text-numeric-lg tabular-nums text-primary">

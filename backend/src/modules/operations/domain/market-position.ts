@@ -344,6 +344,8 @@ export interface MarketTotals extends PortfolioTotals {
   readonly unrealizedProfit: DerivedValue;
   /** Null without open positions. */
   readonly unrealizedProfitPercent: DerivedValue | null;
+  /** D68: unrealized + realized profit; without quotes the positions go at cost, so it equals the realized profit. */
+  readonly totalProfit: DerivedValue;
 }
 
 export function marketTotals(
@@ -375,6 +377,15 @@ export function marketTotals(
           ],
           asOf,
         ),
+    totalProfit: derivedValue(
+      'PORTFOLIO_TOTAL_PROFIT',
+      decimalOf(unrealizedProfit).plus(decimalOf(totals.realizedProfit)),
+      [
+        derivedInput('unrealizedProfit', unrealizedProfit, today),
+        derivedInput('realizedProfit', totals.realizedProfit, today),
+      ],
+      asOf,
+    ),
   };
 }
 

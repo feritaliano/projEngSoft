@@ -20,7 +20,7 @@
 | B3, COTAHIST diário (+ anual para a carga inicial) | `quotes` | Prevista (S2) |
 | BCB SGS | `index_values` (CDI, Selic, IPCA) | Prevista (S2) |
 | CVM DFP/ITR | demonstrações | Prevista (S3) |
-| CVM, informe mensal e trimestral de FII | FIIs, imóveis, vacância | Prevista (S8) |
+| CVM, informe mensal e trimestral de FII | FIIs, imóveis, vacância; segmento do FII em `sectors` e `issuers.sector_id` (D67: seed e ingestão diária, fonte `CVM_FII_MONTHLY`) | Prevista (S8) |
 | CVM IPE | comunicados | Prevista (S8) |
 | Ibovespa | `index_values` (IBOV) | **Aberta (R3)** |
 | Proventos e eventos | `income_distributions`, `corporate_events` | **Aberta (R2)**; eventos manuais até lá (D29) |
@@ -35,7 +35,7 @@ O pipeline (bronze → staging → núcleo, idempotente e com fonte e data em ca
 | Dado | Fonte primária | Cobertura | Custo e acesso | Frequência |
 |---|---|---|---|---|
 | **Lista de todos os ativos** (ticker, ISIN, tipo, espécie, programa do BDR) | B3, **Cadastro de Instrumentos (Listado)**, arquivo `InstrumentsConsolidatedFile` / BVBG.028, na área "pesquisa por pregão" | Todos os instrumentos listados no dia (ações, units, FIIs, FIAGROs, ETFs, BDRs, opções, futuros) | Gratuito, arquivo diário | Diária |
-| **Emissores e setores** | B3, lista de empresas listadas e classificação setorial; CVM, cadastro de companhias abertas (`dados.cvm.gov.br`, licença ODbL) | Todas as companhias abertas e fundos listados | Gratuito | Semanal |
+| **Emissores e setores** | B3, lista de empresas listadas e classificação setorial; CVM, cadastro de companhias abertas (`dados.cvm.gov.br`, licença ODbL); segmento dos FIIs: CVM, informe mensal de FII (D67) | Todas as companhias abertas e fundos listados | Gratuito | Semanal |
 | **Cotações diárias (OHLC, volume, negócios)** | B3, **COTAHIST** (arquivos diário, mensal e anual) | Ações, ETFs, BDRs, units, FIIs, FIAGROs, FIDCs e opções. Anual desde 1986; diário desde 02/01/2014 | Gratuito; layout público (`SeriesHistoricas_Layout.pdf`) | Diária, após o pregão |
 | **CDI, Selic, IPCA, IGP-M** | BCB, API SGS (`api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados`) | Séries oficiais | Gratuito, sem chave, licença ODbL | Diária ou mensal |
 | **Ibovespa diário** | B3, página de dados históricos e estatísticas dos índices | Série diária oficial | Gratuito, página pública (o pacote `rb3` em R já lê esse arquivo) | Diária |

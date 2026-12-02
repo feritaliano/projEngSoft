@@ -3,7 +3,11 @@ import { RouterOutlet } from '@angular/router';
 import { AppHeader } from './app-header';
 import { ConnectionBanner } from './connection-banner';
 
-/** Frame L: header, connection banner and the page; desktop content is 1120 px wide and centered. */
+/**
+ * Frame L: header, connection banner and the page. The content takes the window width with the header's side margins
+ * (D68), up to 1920 px (max-w-496 minus px-8) so table rows stay readable on very wide screens; the header uses the
+ * same classes, so the content stays aligned with the logo.
+ */
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, AppHeader, ConnectionBanner],
@@ -17,10 +21,8 @@ import { ConnectionBanner } from './connection-banner';
     >
     <app-header />
     <app-connection-banner />
-    <main #main id="conteudo" tabindex="-1" class="px-4 md:px-8">
-      <div class="mx-auto max-w-280">
-        <router-outlet />
-      </div>
+    <main #main id="conteudo" tabindex="-1" class="mx-auto max-w-496 px-4 md:px-8">
+      <router-outlet />
     </main>
   `,
 })

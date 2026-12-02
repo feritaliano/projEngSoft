@@ -1,6 +1,7 @@
 import { Page, expect, test } from '@playwright/test';
 import {
   date,
+  expectExplainers,
   json,
   money,
   openLongoPrazo,
@@ -35,6 +36,13 @@ const market = (page: Page, path: 'quotes' | 'performance', period = 'P1Y') =>
   });
 const cell = (value: { value: string } | null | undefined) =>
   value ? signedPercent(value.value, 1) : '—';
+/** Labels of the ⓘ of a row of "Rentabilidade por período", in the order of its columns (microcopy, section 1). */
+const RETURN_LABELS = [
+  'Rentabilidade de PETR4',
+  'Ibovespa no período',
+  'CDI no período',
+  'IPCA no período',
+];
 /** A card of the Rentabilidade by its label; a RegExp sees the raw text, with the spaces the template leaves. */
 const card = (page: Page, label: string) =>
   page
@@ -139,7 +147,13 @@ test('the catalog opens the page of PETR4: last close, change of the day, Cotaç
     const values = comparison
       ? [comparison.value, comparison.ibov, comparison.cdi, comparison.ipca].map(cell)
       : ['—', '—', '—', '—'];
-    await expect(row).toContainText(seq(...values.flatMap((v) => (v === '—' ? [v] : [v, 'ⓘ']))));
+    await expect(row).toContainText(seq(...values));
+    // Each value has its ⓘ, a "—" has none.
+    const explained = RETURN_LABELS.filter((_, j) => values[j] !== '—');
+    await expect(row.getByRole('button', { name: /^Como foi calculado: / })).toHaveCount(
+      explained.length,
+    );
+    await expectExplainers(row, ...explained);
   }
   const short = performance.periods.filter((p) => p.unavailableReason === 'SHORT_HISTORY');
   // The closes of PETR4 in the seed start on 02/01/2025: 24 months and 5 years are longer (BD-4).
@@ -161,6 +175,20 @@ test('the catalog opens the page of PETR4: last close, change of the day, Cotaç
   );
   await expect(panel).toContainText('Não inclui proventos');
   await expect(panel).toContainText('a partir dos fechamentos publicados pela B3 (COTAHIST).');
+  await panel.getByRole('button', { name: 'Fechar' }).click();
+
+  // A panel opened from a nowrap cell of the table wraps its text: no block of it scrolls sideways.
+  await table
+    .getByRole('button', { name: 'Como foi calculado: Ibovespa no período' })
+    .first()
+    .click();
+  await expect(panel).toBeVisible();
+  const sideways = await panel.evaluate(
+    (dialog) =>
+      [dialog, ...dialog.querySelectorAll('div')].filter((e) => e.scrollWidth > e.clientWidth)
+        .length,
+  );
+  expect(sideways, 'blocks of the panel wider than the panel').toBe(0);
   await panel.getByRole('button', { name: 'Fechar' }).click();
 
   // No C4 (Indicadores), C8 (Imóveis), dividends nor download or export of the series (D64b, D59b).

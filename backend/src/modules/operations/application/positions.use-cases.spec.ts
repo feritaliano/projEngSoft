@@ -390,6 +390,7 @@ describe('market numbers of a portfolio (B8–B11, D64)', () => {
 
     expect(totals.equity.value).toBe('2230');
     expect(totals.unrealizedProfit.value).toBe('-70');
+    expect(totals.totalProfit.value).toBe('-70');
     expect(totals.marketData).toEqual({
       source: 'B3_COTAHIST',
       closeDate: '2026-11-10',

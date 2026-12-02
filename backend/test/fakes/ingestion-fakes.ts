@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
 import { LocalDate } from '../../src/shared/domain/local-date';
 import {
   type IndexPoint,
@@ -22,6 +23,12 @@ import {
   type SourceLock,
   SourceLocks,
 } from '../../src/modules/ingestion/domain/ingestion-run';
+import {
+  type CatalogFii,
+  type FiiSectorAssignment,
+  type FiiSectorResult,
+  FiiSectorWriter,
+} from '../../src/modules/reference-data/domain/fii-sector';
 import { COTAHIST_DAILY_TXT, linesOf } from '../factories/market-files.factory';
 
 export interface FakeRun {
@@ -35,6 +42,9 @@ export interface FakeRun {
 export class InMemoryIngestionRuns extends IngestionRuns {
   readonly runs: FakeRun[] = [];
   purgedBefore: Date[] = [];
+  /** The day runs start on (São Paulo). */
+  today = '2026-11-30';
+  private readonly startedOn = new Map<string, string>();
 
   start(source: IngestionSource): Promise<string> {
     for (const run of this.runs) {
@@ -43,6 +53,7 @@ export class InMemoryIngestionRuns extends IngestionRuns {
     }
     const id = `run-${this.runs.length + 1}`;
     this.runs.push({ id, source, status: 'RUNNING' });
+    this.startedOn.set(id, this.today);
     return Promise.resolve(id);
   }
 
@@ -68,6 +79,21 @@ export class InMemoryIngestionRuns extends IngestionRuns {
     run.status = end.status;
     run.end = end;
     return Promise.resolve();
+  }
+
+  fileLoadedOn(
+    source: IngestionSource,
+    day: LocalDate,
+  ): Promise<string | null> {
+    const run = this.runs.findLast(
+      (r) =>
+        r.source === source &&
+        this.startedOn.get(r.id) === day.toString() &&
+        r.end?.status === 'SUCCEEDED',
+    );
+    return Promise.resolve(
+      run?.end?.status === 'SUCCEEDED' ? run.end.file.name : null,
+    );
   }
 
   purgeUnsuccessfulBefore(before: Date): Promise<number> {
@@ -97,7 +123,7 @@ export class FakeSourceLocks extends SourceLocks {
 
 type Answer = Download | null | Error;
 
-/** Answers of the sources by key ("cotahist:2026-11-25", "ibov:2026", "sgs:CDI"); a missing key is a 404. */
+/** Answers of the sources by key ("cotahist:2026-11-25", "ibov:2026", "sgs:CDI", "cvm-fii:2026"); a missing key is a 404. */
 export class FakeMarketSources extends MarketSources {
   readonly answers = new Map<string, Answer>();
   readonly calls: string[] = [];
@@ -117,6 +143,10 @@ export class FakeMarketSources extends MarketSources {
   ): Promise<Download | null> {
     this.calls.push(`sgs:${code}:${from.toString()}:${to.toString()}`);
     return this.answer(`sgs:${code}`);
+  }
+
+  cvmFiiMonthly(year: number): Promise<Download | null> {
+    return this.answer(`cvm-fii:${year}`);
   }
 
   private answer(key: string): Promise<Download | null> {
@@ -191,12 +221,52 @@ export class InMemoryRawFiles extends RawFiles {
     });
   }
 
+  openBronze(name: string): Promise<SourceFile | null> {
+    return this.files.has(name) ? this.open(name) : Promise.resolve(null);
+  }
+
   readText(file: SourceFile, encoding: 'latin1' | 'utf8'): Promise<string> {
     return Promise.resolve(this.bytes(file.path).toString(encoding));
   }
 
   lines(file: SourceFile): AsyncIterable<string> {
     return linesOf(this.bytes(file.path).toString('latin1').split(/\r?\n/));
+  }
+
+  /** A ZIP read in memory (no I/O, so fake timers do not stall it): central directory, then the deflated data. */
+  zipEntryText(file: SourceFile, name: string): Promise<string> {
+    const zip = this.bytes(file.path);
+    const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    let central = zip.readUInt32LE(eocd + 16);
+    for (let i = 0; i < zip.readUInt16LE(eocd + 10); i++) {
+      const nameLength = zip.readUInt16LE(central + 28);
+      const entry = zip.toString(
+        'latin1',
+        central + 46,
+        central + 46 + nameLength,
+      );
+      if (entry === name) {
+        const local = zip.readUInt32LE(central + 42);
+        const start =
+          local +
+          30 +
+          zip.readUInt16LE(local + 26) +
+          zip.readUInt16LE(local + 28);
+        const data = zip.subarray(
+          start,
+          start + zip.readUInt32LE(central + 20),
+        );
+        const text =
+          zip.readUInt16LE(central + 10) === 8 ? inflateRawSync(data) : data;
+        return Promise.resolve(text.toString('latin1'));
+      }
+      central +=
+        46 +
+        nameLength +
+        zip.readUInt16LE(central + 30) +
+        zip.readUInt16LE(central + 32);
+    }
+    return Promise.reject(new Error(`${file.name} has no file ${name}`));
   }
 
   private bytes(path: string): Buffer {
@@ -279,3 +349,26 @@ export const EXCERPT_CATALOG: Record<string, QuotedAsset> = {
   BOVA11: { assetId: 'bova11', isin: 'BRBOVACTF003' },
   AAPL34: { assetId: 'aapl34', isin: 'BRAAPLBDR004' },
 };
+
+/** Issuers and FIIs of the catalog in memory; `assign` records each call and writes nothing. */
+export class InMemoryFiiSectorWriter extends FiiSectorWriter {
+  readonly assigned: FiiSectorAssignment[][] = [];
+
+  constructor(readonly fiis: CatalogFii[] = []) {
+    super();
+  }
+
+  catalogFiis(): Promise<CatalogFii[]> {
+    return Promise.resolve(this.fiis);
+  }
+
+  assign(
+    assignments: readonly FiiSectorAssignment[],
+  ): Promise<FiiSectorResult> {
+    this.assigned.push([...assignments]);
+    return Promise.resolve({
+      sectorsWritten: assignments.length,
+      cnpjsWritten: 0,
+    });
+  }
+}

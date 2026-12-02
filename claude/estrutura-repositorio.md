@@ -63,7 +63,8 @@ carteira-b3/
 │   │   └── diagrama-logico.svg, .png [ok] lógico do brModelo (D50)
 │   ├── scripts/
 │   │   ├── export-ddl.mjs           [ok] npm run db:ddl
-│   │   └── run-sql.mjs              [ok] npm run db:test
+│   │   ├── run-sql.mjs              [ok] npm run db:test
+│   │   └── fii-segments.mjs         [ok] segmento dos FIIs do seed a partir do informe mensal da CVM (data/raw)
 │   ├── tests/
 │   │   ├── constraints.sql          [ok] 25 testes das restrições de public
 │   │   ├── ops-constraints.sql      [ok] 10 testes das restrições de ops (D2)

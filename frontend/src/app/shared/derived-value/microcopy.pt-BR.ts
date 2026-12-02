@@ -210,6 +210,17 @@ export const FORMULA_TEXTS: Record<FormulaCode, FormulaText> = {
     notes: ['E'],
     footer: 'C',
   },
+  PORTFOLIO_TOTAL_PROFIT: {
+    label: 'Lucro total da carteira',
+    of: 'do lucro total da carteira',
+    formula: 'Lucro total = ganho ou perda não realizado + lucro realizado',
+    account: '{unrealizedProfit} + {realizedProfit} = {value}',
+    explanation:
+      'Junta o que você já ganhou ou perdeu nas vendas com o que ganharia ou perderia se vendesse hoje os ativos que ainda tem, pelo último fechamento, antes de custos e impostos.',
+    format: 'signed-money',
+    notes: ['P', 'E'],
+    footer: 'C',
+  },
   ALLOCATION_VALUE: {
     label: 'Valor de mercado de {group}',
     of: 'do valor de mercado do grupo',
@@ -328,6 +339,7 @@ export const INPUT_LABELS: Record<string, string> = {
   daySales: 'Vendas do dia',
   dayChange: 'Variação do dia',
   unrealizedProfit: 'Ganho ou perda não realizado',
+  realizedProfit: 'Lucro realizado',
   equity: 'Patrimônio da carteira',
   groupValue: 'Valor de mercado de {group}',
   startQuota: 'Cota no início',

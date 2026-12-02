@@ -164,7 +164,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.getByRole('link', { name: 'Longo prazo', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Ações' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mostrar' }).click();
+    await page.getByRole('button', { name: 'Posições encerradas' }).click();
     await noViolation();
 
     await tabs(page).getByRole('link', { name: 'Histórico' }).click();
@@ -207,7 +207,7 @@ test('the List, Detail, History and Catalog do not scroll sideways at 320 px (ha
   await noSideScroll();
   await page.getByRole('link', { name: 'Longo prazo', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Ações' })).toBeVisible();
-  await page.getByRole('button', { name: 'Mostrar' }).click();
+  await page.getByRole('button', { name: 'Posições encerradas' }).click();
   await noSideScroll();
 
   await tabs(page).getByRole('link', { name: 'Histórico' }).click();

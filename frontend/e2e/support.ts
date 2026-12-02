@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { Page, Response, expect } from '@playwright/test';
+import { Locator, Page, Response, expect } from '@playwright/test';
 
 // Demo user of the seed (database/sql/inserts.sql). Each test signs in on its own (rotating refresh, D39).
 export const DEMO = { email: 'demo@carteirab3.dev', password: 'demo-carteira-2026' };
@@ -21,13 +21,16 @@ export const openLongoPrazo = async (page: Page) => {
 export const tabs = (page: Page) => page.getByRole('navigation', { name: 'Seções da carteira' });
 
 /**
- * Opens the data table of both charts of the Detail (S1+), once both are drawn. An open toggle is renamed "Ocultar
- * tabela de dados", so the first one left is clicked each time.
+ * Opens the data table of both charts of the Detail (S1+), once both are drawn. Each toggle is clicked once and its
+ * label must turn "Ocultar tabela de dados" before the next: counting "Ver…" right after a click raced the rename.
  */
 export const openDataTables = async (page: Page) => {
-  const toggles = page.getByRole('button', { name: 'Ver tabela de dados' });
+  const toggles = page.getByRole('button', { name: /^(Ver|Ocultar) tabela de dados$/ });
   await expect(toggles).toHaveCount(2);
-  while (await toggles.count()) await toggles.first().click();
+  for (const toggle of await toggles.all()) {
+    await toggle.click();
+    await expect(toggle).toHaveText(/Ocultar tabela de dados/);
+  }
 };
 
 /** WCAG 2.1 AA violations of serious or critical impact (handoff U5). */
@@ -66,7 +69,39 @@ export const launch = async (
   await expect(page.getByRole('combobox', { name: 'Ativo' })).toHaveValue('');
 };
 
-export const positionRow = (page: Page, table: string, asset: string) =>
+/**
+ * The "Como foi calculado" trigger of a label in the block (B13). It is an icon without text, so the visible text of a
+ * row does not show it: it is found by its accessible name, "Como foi calculado: {Rótulo}" (microcopy, section 1).
+ */
+const explainer = (scope: Locator, label: string) =>
+  scope.getByRole('button', { name: `Como foi calculado: ${label}`, exact: true });
+
+export const expectExplainers = async (scope: Locator, ...labels: string[]) => {
+  for (const label of labels) await expect(explainer(scope, label)).toBeVisible();
+};
+
+/**
+ * Every "Como foi calculado" trigger of the block, whatever the label. The checks by label pass with no trigger at all
+ * if a label is renamed; their count does not.
+ */
+export const explainers = (scope: Locator) =>
+  scope.getByRole('button', { name: /^Como foi calculado/ });
+
+/** The values that have no "Como foi calculado" (D66): no trigger of these labels in the block. */
+export const expectNoExplainers = async (scope: Locator, ...labels: string[]) => {
+  for (const label of labels) await expect(explainer(scope, label)).toHaveCount(0);
+};
+
+/** The Patrimônio block of the Detail, with the equity above the chart. */
+export const equityBlock = (page: Page) =>
+  page
+    .locator('app-market-block')
+    .filter({ has: page.getByRole('heading', { name: 'Patrimônio', exact: true, level: 2 }) });
+
+/** The ⓘ of the equity in the Patrimônio block (D66b: the Total row is gone). */
+export const equityExplainer = (page: Page) => explainer(equityBlock(page), 'Patrimônio');
+
+export const positionRow = (page: Page, table: string, asset: string | RegExp) =>
   page.getByRole('table', { name: table }).getByRole('row').filter({ hasText: asset });
 
 export const summary = (page: Page) => page.getByRole('region', { name: 'Resumo da operação' });
@@ -115,6 +150,12 @@ export const signedPercent = (value: string, places = 2) =>
     .format(decimal(value))
     .replace('+', '+ ')
     .replace('-', '− ')}%`;
+/** "+ R$ 1.286,10" and "− R$ 12,40", as the app shows a gain or a loss. */
+export const signedMoney = (value: string) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' })
+    .format(decimal(value))
+    .replace('+', '+ ')
+    .replace('-', '− ');
 export const date = (iso: string) => iso.split('-').reverse().join('/');
 /**
  * The texts in this order, whatever the whitespace between the elements. A RegExp is matched against the raw text

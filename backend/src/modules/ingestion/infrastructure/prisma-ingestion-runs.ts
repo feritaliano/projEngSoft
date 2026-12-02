@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BUSINESS_TIME_ZONE } from '../../../shared/domain/clock';
 import { LocalDate } from '../../../shared/domain/local-date';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { utcMidnight } from '../domain/business-days';
@@ -95,6 +96,18 @@ export class PrismaIngestionRuns extends IngestionRuns {
         `Ingestion run ${runId} is no longer RUNNING: another process closed it (advisory lock lost?)`,
       );
     }
+  }
+
+  async fileLoadedOn(
+    source: IngestionSource,
+    day: LocalDate,
+  ): Promise<string | null> {
+    const [run] = await this.prisma.$queryRaw<{ fileName: string }[]>`
+      SELECT file_name AS "fileName" FROM ops.ingestion_runs
+      WHERE source = ${source} AND status = 'SUCCEEDED' AND file_name IS NOT NULL
+        AND (started_at AT TIME ZONE ${BUSINESS_TIME_ZONE})::date = ${day.toString()}::date
+      ORDER BY started_at DESC LIMIT 1`;
+    return run?.fileName ?? null;
   }
 
   async purgeUnsuccessfulBefore(before: Date): Promise<number> {

@@ -46,12 +46,20 @@ interface PositionBody {
   averagePrice: DerivedValueBody | null;
   totalCost: DerivedValueBody | null;
   realizedProfit: DerivedValueBody;
+  sales: {
+    quantity: string;
+    averageCost: string;
+    averagePrice: string;
+    costs: string;
+  } | null;
 }
 
 interface SummaryBody {
   totalCost: DerivedValueBody;
   realizedProfit: DerivedValueBody;
   assetCount: number;
+  unrealizedProfit: DerivedValueBody;
+  totalProfit: DerivedValueBody;
 }
 
 const toCents = (value: string) => Money.of(value).toFixed(2);
@@ -158,6 +166,33 @@ describe('Positions and summary (E2E, B6, B7, D41, D55, RN05–RN12)', () => {
     ]);
   });
 
+  it('gives the total profit equal to the realized profit without any quote: open position at cost (D68, D55)', async () => {
+    await enter(petr4('BUY', '2026-01-05', '100', '29.95', '5.00'));
+    await enter(petr4('SELL', '2026-06-02', '50', '38.00', '4.90'));
+
+    const { unrealizedProfit, realizedProfit, totalProfit } = await summary();
+
+    expect(unrealizedProfit.value).toBe('0');
+    expect(totalProfit).toMatchObject({
+      value: '395.1',
+      formulaCode: 'PORTFOLIO_TOTAL_PROFIT',
+    });
+    expect(totalProfit.inputs).toEqual([
+      expect.objectContaining({
+        name: 'unrealizedProfit',
+        value: '0',
+        source: 'DERIVED',
+        derived: unrealizedProfit,
+      }),
+      expect.objectContaining({
+        name: 'realizedProfit',
+        value: '395.1',
+        source: 'DERIVED',
+        derived: realizedProfit,
+      }),
+    ]);
+  });
+
   it('shows a fully sold asset as CLOSED with its realized profit and no PM nor cost (D41, RN08)', async () => {
     await enter(petr4('BUY', '2026-01-05', '40', '36.00', '4.90'));
     await enter(petr4('SELL', '2026-02-10', '40', '46.55', '4.30'));
@@ -193,6 +228,7 @@ describe('Positions and summary (E2E, B6, B7, D41, D55, RN05–RN12)', () => {
       equity: expect.objectContaining({ value: '0', inputs: [] }) as unknown,
       unrealizedProfit: expect.objectContaining({ value: '0' }) as unknown,
       unrealizedProfitPercent: null,
+      totalProfit: expect.objectContaining({ value: '0' }) as unknown,
       marketData: { source: 'B3_COTAHIST', closeDate: null },
     });
   });
@@ -251,6 +287,34 @@ describe('Positions and summary (E2E, B6, B7, D41, D55, RN05–RN12)', () => {
       ['positions', 'ASSET_POSITION', 'MXRF11', 'OPEN'],
       ['positions', 'ASSET_POSITION', 'WEGE3', 'CLOSED'],
     ]);
+  });
+
+  it('gives the sales of the closed WEGE3 of the massa, closing on its realized profit (D69)', async () => {
+    for (const operation of LONGO_PRAZO_OPERATIONS) {
+      await enter(bodyOf(catalog, operation));
+    }
+
+    const lines = await positions();
+    const wege3 = lines.find((line) => line.asset.ticker === 'WEGE3');
+
+    // Buy 40 at R$ 36,00 + R$ 4,90 (PM R$ 36,1225); sell 40 at R$ 46,55 − R$ 4,30.
+    expect(wege3?.sales).toEqual({
+      quantity: '40',
+      averageCost: '36.1225',
+      averagePrice: '46.55',
+      costs: '4.3',
+    });
+    const { quantity, averageCost, averagePrice, costs } = wege3!.sales!;
+    const sold = Money.of(quantity).value;
+    const profit = Money.of(averagePrice)
+      .times(sold)
+      .minus(Money.of(costs))
+      .minus(Money.of(averageCost).times(sold));
+    expect(profit.toString()).toBe(wege3!.realizedProfit.value);
+    expect(profit.toString()).toBe('412.8');
+    expect(
+      lines.filter((line) => line.status === 'OPEN').map((line) => line.sales),
+    ).toEqual([null, null, null, null]);
   });
 
   it('lists fixed income and crypto by class cost, quantities as decimal strings (D55, D63)', async () => {

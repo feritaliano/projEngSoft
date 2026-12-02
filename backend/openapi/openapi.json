@@ -2553,6 +2553,7 @@
           "PORTFOLIO_EQUITY",
           "PORTFOLIO_UNREALIZED_PROFIT",
           "PORTFOLIO_UNREALIZED_PROFIT_PERCENT",
+          "PORTFOLIO_TOTAL_PROFIT",
           "ALLOCATION_VALUE",
           "ALLOCATION_PERCENT",
           "TWR",
@@ -3026,6 +3027,38 @@
           "last12Months"
         ]
       },
+      "PositionSales": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "example": "40",
+            "description": "Sum of the quantities sold."
+          },
+          "averageCost": {
+            "type": "string",
+            "example": "36.1225",
+            "description": "Average price at each sale (the one of its REALIZED_PROFIT), weighted by the quantity sold."
+          },
+          "averagePrice": {
+            "type": "string",
+            "example": "46.55",
+            "description": "Unit price of each sale, weighted by the quantity sold."
+          },
+          "costs": {
+            "type": "string",
+            "example": "4.3",
+            "description": "Sum of the fees of the sales."
+          }
+        },
+        "description": "Every sale of the asset in the portfolio, for the columns of the closed positions (D69). Decimal strings, full precision (RN11): round only to display. quantity × averagePrice − costs − quantity × averageCost = realizedProfit.value (exactly when the averages are finite decimals, otherwise up to their last significant digit).",
+        "required": [
+          "quantity",
+          "averageCost",
+          "averagePrice",
+          "costs"
+        ]
+      },
       "ClosePrice": {
         "type": "object",
         "properties": {
@@ -3101,6 +3134,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/DerivedValue"
+              }
+            ]
+          },
+          "sales": {
+            "nullable": true,
+            "description": "The sales of a closed position (D69); null when open.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositionSales"
               }
             ]
           },
@@ -3261,6 +3304,14 @@
             "nullable": true,
             "description": "PORTFOLIO_UNREALIZED_PROFIT_PERCENT: unrealized profit ÷ total cost × 100; null without open positions. In % as a decimal string (\"9.84\" = 9,84%), full precision (RN11). S1+ (D64).",
             "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DerivedValue"
+              }
+            ]
+          },
+          "totalProfit": {
+            "description": "PORTFOLIO_TOTAL_PROFIT (\"Lucro total\", D68): unrealized profit + realized profit; inputs `unrealizedProfit` (PORTFOLIO_UNREALIZED_PROFIT) and `realizedProfit` (PORTFOLIO_REALIZED_PROFIT), both DERIVED. Without quotes the positions go at cost, so it equals the realized profit. No income until S6.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/DerivedValue"

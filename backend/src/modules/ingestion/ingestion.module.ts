@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MarketDataModule } from '../market-data/market-data.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { DailyIngestion } from './application/daily-ingestion.use-case';
+import { IngestFiiSegments } from './application/ingest-fii-segments.use-case';
 import { IngestIndexes } from './application/ingest-indexes.use-case';
 import { IngestQuotes } from './application/ingest-quotes.use-case';
 import { IngestionRunner } from './application/ingestion-runner';
@@ -20,8 +21,9 @@ import { PrismaIngestionRuns } from './infrastructure/prisma-ingestion-runs';
 
 /**
  * Ingestion of external sources (arquitetura 6.3), run by the worker process and its commands: the one-off catalog load
- * (K5) and the quotes and indexes (K6) with locks, bronze and ops.ingestion_runs. Each source writes through the port of
- * the module that owns the table (CatalogWriter of reference-data; QuoteWriter and IndexValueWriter of market-data).
+ * (K5), the quotes and indexes (K6) and the FII segments (D67) with locks, bronze and ops.ingestion_runs. Each source
+ * writes through the port of the module that owns the table (CatalogWriter and FiiSectorWriter of reference-data;
+ * QuoteWriter and IndexValueWriter of market-data).
  */
 @Module({
   imports: [ReferenceDataModule, MarketDataModule],
@@ -31,12 +33,19 @@ import { PrismaIngestionRuns } from './infrastructure/prisma-ingestion-runs';
     IngestionRunner,
     IngestQuotes,
     IngestIndexes,
+    IngestFiiSegments,
     DailyIngestion,
     { provide: IngestionRuns, useClass: PrismaIngestionRuns },
     { provide: SourceLocks, useClass: PgSourceLocks },
     { provide: RawFiles, useClass: FsRawFiles },
     { provide: MarketSources, useClass: HttpMarketSources },
   ],
-  exports: [LoadCatalog, IngestQuotes, IngestIndexes, DailyIngestion],
+  exports: [
+    LoadCatalog,
+    IngestQuotes,
+    IngestIndexes,
+    IngestFiiSegments,
+    DailyIngestion,
+  ],
 })
 export class IngestionModule {}

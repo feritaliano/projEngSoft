@@ -27,6 +27,7 @@ export const FORMULA_CODES = [
   'PORTFOLIO_EQUITY',
   'PORTFOLIO_UNREALIZED_PROFIT',
   'PORTFOLIO_UNREALIZED_PROFIT_PERCENT',
+  'PORTFOLIO_TOTAL_PROFIT',
   'ALLOCATION_VALUE',
   'ALLOCATION_PERCENT',
   'TWR',
@@ -98,6 +99,7 @@ export type InputName =
   | 'daySales'
   | 'dayChange'
   | 'unrealizedProfit'
+  | 'realizedProfit'
   | 'equity'
   | 'groupValue'
   | 'startQuota'

@@ -5,15 +5,19 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { validatedConfigModule } from './config/config.module';
 import { workerEnvSchema } from './config/env';
+import { IngestFiiSegments } from './modules/ingestion/application/ingest-fii-segments.use-case';
 import { LoadCatalog } from './modules/ingestion/application/load-catalog.use-case';
 import {
   type RejectedLine,
   SourceFileError,
 } from './modules/ingestion/domain/instruments-file';
+import { IngestionRuns } from './modules/ingestion/domain/ingestion-run';
 import { readB3File } from './modules/ingestion/infrastructure/b3-file';
 import { IngestionModule } from './modules/ingestion/ingestion.module';
 import { LoggingModule } from './shared/infrastructure/logging/logging.module';
 import { PrismaModule } from './shared/infrastructure/prisma/prisma.module';
+import { SystemClock } from './shared/infrastructure/system-clock';
+import { segmentNewFiis } from './segment-new-fiis';
 
 const USAGE =
   'Usage: npm run ingest:catalog -- --file <InstrumentsConsolidatedFile_AAAAMMDD.csv> --cotahist <COTAHIST_DDDMMAAAA.TXT>';
@@ -86,6 +90,12 @@ async function ingestCatalog(): Promise<void> {
         elapsedMs: Math.round(performance.now() - started),
       },
       'Catalog loaded',
+    );
+    await segmentNewFiis(
+      app.get(IngestFiiSegments),
+      app.get(IngestionRuns),
+      new SystemClock().today(),
+      logger,
     );
   } finally {
     await app.close();
