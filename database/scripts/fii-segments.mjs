@@ -14,13 +14,16 @@ const TOTAL = ["Total_Necessidades_Liquidez", "Total_Investido", "Valores_Recebe
 // a LCA vêm somados e não há como separá-los.
 const PAPER = ["CRI", "CRI_CRA", "Letras_Hipotecarias", "LCI", "LCI_LCA", "LIG"];
 const FOF = ["FII"];
-// (b) Segmento_Atuacao específico → segmento ("Escritórios" entra em Lajes Corporativas). Qualquer outro valor
-// ("Multicategoria", "Outros", "Híbrido", "Títulos e Val. Mob.", vazio) cai em (c), Híbrido.
+// (b) Segmento_Atuacao específico → segmento ("Escritórios" entra em Lajes Corporativas).
 const SPECIFIC = new Map([
   ["Logística", "Logística"], ["Shoppings", "Shoppings"], ["Varejo", "Varejo"],
   ["Lajes Corporativas", "Lajes Corporativas"], ["Escritórios", "Lajes Corporativas"], ["Residencial", "Residencial"],
   ["Hospital", "Hospital"], ["Hotel", "Hotel"], ["Educacional", "Educacional"],
 ]);
+// (c) Valores genéricos → Híbrido. Valor fora de SPECIFIC e GENERIC é erro: a CVM mudou o domínio, e a D67 decide
+// onde ele entra.
+const GENERIC = new Set(["Multicategoria", "Outros", "Híbrido", "Títulos e Val. Mob.", ""]);
+const KEY = ["CNPJ_Fundo_Classe", "Data_Referencia", "Versao"];
 // (d) Correção manual dos FIIs de tijolo do seed: declaram "Multicategoria" ou "Outros", e a CVM não permite separar
 // o tipo de uso do imóvel (o informe trimestral não o traz). Vale depois de (a) e antes de (b).
 const MANUAL = new Map([
@@ -37,26 +40,37 @@ if (!cnpjArg || dirs.length === 0) {
 const digits = (cnpj) => cnpj.replace(/\D/g, "");
 const wanted = new Set(cnpjArg.split(",").map(digits));
 
-// Linhas dos CSV cujo nome casa com o padrão, só dos CNPJs pedidos, indexadas por "cnpj|data|versão".
-function readRows(pattern) {
+// Linhas dos CSV cujo nome casa com o padrão, só dos CNPJs pedidos, indexadas por "cnpj|data|versão". Nenhum arquivo,
+// arquivo sem alguma coluna exigida ou linha com número de campos diferente do cabeçalho: erro.
+function readRows(pattern, required) {
   const rows = new Map();
+  let files = 0;
   for (const dir of dirs) {
     for (const file of readdirSync(dir).filter((name) => pattern.test(name))) {
-      const [header, ...lines] = readFileSync(join(dir, file), "latin1").split(/\r?\n/);
+      files++;
+      const path = join(dir, file);
+      const [header, ...lines] = readFileSync(path, "latin1").split(/\r?\n/);
       const columns = header.split(";");
-      for (const line of lines) {
+      const missing = required.filter((column) => !columns.includes(column));
+      if (missing.length > 0) throw new Error(`${path}: sem as colunas ${missing.join(", ")}`);
+      for (const [index, line] of lines.entries()) {
         if (!line) continue;
-        const row = Object.fromEntries(line.split(";").map((value, i) => [columns[i], value]));
+        const values = line.split(";");
+        if (values.length !== columns.length) {
+          throw new Error(`${path}, linha ${index + 2}: ${values.length} campos, cabeçalho com ${columns.length}`);
+        }
+        const row = Object.fromEntries(values.map((value, i) => [columns[i], value]));
         const cnpj = digits(row.CNPJ_Fundo_Classe);
         if (wanted.has(cnpj)) rows.set(`${cnpj}|${row.Data_Referencia}|${row.Versao}`, { ...row, cnpj });
       }
     }
   }
+  if (files === 0) throw new Error(`nenhum arquivo ${pattern} em ${dirs.join(", ")}`);
   return rows;
 }
 
-const general = readRows(/^inf_mensal_fii_geral_\d{4}\.csv$/);
-const assets = readRows(/^inf_mensal_fii_ativo_passivo_\d{4}\.csv$/);
+const general = readRows(/^inf_mensal_fii_geral_\d{4}\.csv$/, [...KEY, "Codigo_ISIN", "Segmento_Atuacao"]);
+const assets = readRows(/^inf_mensal_fii_ativo_passivo_\d{4}\.csv$/, [...KEY, ...TOTAL, ...PAPER, ...FOF]);
 
 const latest = new Map();
 for (const row of general.values()) {
@@ -87,6 +101,9 @@ for (const cnpj of [...wanted].sort()) {
   if (!balance) throw new Error(`${key}: sem linha no inf_mensal_fii_ativo_passivo`);
   const total = sum(balance, TOTAL), paper = sum(balance, PAPER), fof = sum(balance, FOF);
   const declared = report.Segmento_Atuacao;
+  if (!SPECIFIC.has(declared) && !GENERIC.has(declared)) {
+    throw new Error(`${key}: Segmento_Atuacao desconhecido "${declared}"`);
+  }
   const [rule, segment] = total > 0 && 2 * paper > total ? ["a", "Papel"]
     : total > 0 && 2 * fof > total ? ["a", "FOF"]
     : MANUAL.has(cnpj) ? ["d", MANUAL.get(cnpj)]

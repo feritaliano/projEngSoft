@@ -16,8 +16,8 @@
 -- 3. imposto de renda (P0) → 4. usuários → 5. acompanhamento e planejamento (P1-2).
 -- Nas seções 2 a 5, a linha acha o pai pela chave natural (ISIN, ticker, CNPJ, código, e-mail, nome da carteira) com
 -- LEFT JOIN: se o pai não existir, a FK vem nula e o INSERT falha no NOT NULL, em vez de pular a linha em silêncio (a
--- seção 1 usa o UUID fixo do pai que só o seed grava (setor, índice, tipo de título, ativo de renda fixa) e acha o emissor
--- pelo CNPJ ou pelo nome (seed_issuer); crypto_assets usa JOIN, e o seed-check acusa cripto sem a especialização). Exceções, com FK que
+-- seção 1 usa o UUID fixo do pai que só o seed grava (setor da B3, índice, tipo de título, ativo de renda fixa), acha o
+-- emissor pelo CNPJ ou pelo nome (seed_issuer) e o segmento de FII, que a ingestão também cria, por (pai, nome); crypto_assets usa JOIN, e o seed-check acusa cripto sem a especialização). Exceções, com FK que
 -- aceita nulo, conferidas pelo database/tests/seed-check.sql: operations.import_batch_id (lote confirmado com tantas
 -- operações quanto linhas), tax_assessments.darf_id (imposto devido > 0 se e só se há DARF) e
 -- saved_screens.sort_indicator_id (só as três telas previstas ficam sem ordenação).
@@ -53,7 +53,8 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM brokers b WHERE b.name = v.name)
 ON CONFLICT (cnpj) DO NOTHING;
 
--- 1.2 sectors: classificação setorial da B3 (setor econômico → subsetor → segmento) dos emissores de 1.3.
+-- 1.2 sectors: classificação setorial da B3 (setor econômico → subsetor → segmento) dos emissores de 1.3 e, no fim,
+-- o primeiro nível "Fundos Imobiliários" com os segmentos de FII da D67.
 -- Fonte: B3, planilha "Classificação setorial" (botão Download da página; data/raw/b3-setorial/ClassifSetorial_20261112.xlsx)
 --   https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetDownloadIndustryClassification/eyJsYW5ndWFnZSI6InB0LWJyIn0=
 -- Chave natural: (parent_id, name) (UNIQUE); no primeiro nível o pai é nulo e não conflita, então vale o NOT EXISTS.
@@ -96,18 +97,35 @@ FROM (VALUES
   ('00000000-0000-0000-0000-000000000334', '00000000-0000-0000-0000-000000000333', 'Comércio e Distribuição'),
   ('00000000-0000-0000-0000-000000000335', '00000000-0000-0000-0000-000000000334', 'Medicamentos e Outros Produtos'),
   ('00000000-0000-0000-0000-000000000336', '00000000-0000-0000-0000-000000000315', 'Alimentos Processados'),
-  ('00000000-0000-0000-0000-000000000337', '00000000-0000-0000-0000-000000000336', 'Carnes e Derivados'),
-  -- Segmento dos FIIs (D67): primeiro nível "Fundos Imobiliários" com um filho por segmento; o emissor do FII aponta
-  -- para o segmento. Só os segmentos que os FIIs de 1.3 recebem, como os setores da B3 acima (os da regra que nenhum
-  -- emissor do seed usa não entram). Classificação em 1.3.
-  ('00000000-0000-0000-0000-000000000338', NULL, 'Fundos Imobiliários'),
-  ('00000000-0000-0000-0000-000000000339', '00000000-0000-0000-0000-000000000338', 'Híbrido'),
-  ('00000000-0000-0000-0000-000000000340', '00000000-0000-0000-0000-000000000338', 'Logística'),
-  ('00000000-0000-0000-0000-000000000341', '00000000-0000-0000-0000-000000000338', 'Papel'),
-  ('00000000-0000-0000-0000-000000000342', '00000000-0000-0000-0000-000000000338', 'Shoppings'),
-  ('00000000-0000-0000-0000-000000000343', '00000000-0000-0000-0000-000000000338', 'Varejo')
+  ('00000000-0000-0000-0000-000000000337', '00000000-0000-0000-0000-000000000336', 'Carnes e Derivados')
 ) AS v (id, parent_id, name)
 WHERE NOT EXISTS (SELECT 1 FROM sectors s WHERE s.parent_id IS NOT DISTINCT FROM v.parent_id::uuid AND s.name = v.name)
+ON CONFLICT (parent_id, name) DO NOTHING;
+
+-- Segmento dos FIIs (D67): primeiro nível "Fundos Imobiliários" com um filho por segmento; o emissor do FII aponta
+-- para o segmento. Só os segmentos que os FIIs de 1.3 recebem, como os setores da B3 acima (os da regra que nenhum
+-- emissor do seed usa não entram). Classificação em 1.3.
+-- A etapa D67 da ingestão do backend cria o pai e os segmentos que faltam com id aleatório, até num banco sem seed:
+-- pai e filhos são achados pela chave natural (pai de primeiro nível pelo nome; filho por (pai, nome)), e o id fixo
+-- só vale ao criar. seed_issuer (1.3) troca o id fixo do segmento pelo do (pai, nome) gravado.
+CREATE TEMP VIEW seed_fii_segment AS
+SELECT v.id::uuid AS id, v.name
+FROM (VALUES
+  ('00000000-0000-0000-0000-000000000339', 'Híbrido'),
+  ('00000000-0000-0000-0000-000000000340', 'Logística'),
+  ('00000000-0000-0000-0000-000000000341', 'Papel'),
+  ('00000000-0000-0000-0000-000000000342', 'Shoppings'),
+  ('00000000-0000-0000-0000-000000000343', 'Varejo')
+) AS v (id, name);
+
+INSERT INTO sectors (id, parent_id, name)
+SELECT '00000000-0000-0000-0000-000000000338', NULL, 'Fundos Imobiliários'
+WHERE NOT EXISTS (SELECT 1 FROM sectors WHERE parent_id IS NULL AND name = 'Fundos Imobiliários');
+
+INSERT INTO sectors (id, parent_id, name)
+SELECT g.id, p.id, g.name
+FROM seed_fii_segment g
+JOIN sectors p ON p.parent_id IS NULL AND p.name = 'Fundos Imobiliários'
 ON CONFLICT (parent_id, name) DO NOTHING;
 
 -- 1.3 issuers. Nome: CrpnNm do Cadastro de Instrumentos da B3 de 30/10/2026, arquivo "Final"
@@ -131,21 +149,25 @@ ON CONFLICT (parent_id, name) DO NOTHING;
 --     LCI_LCA + LIG; no layout da CVM 175, CRA e LCA vêm somados ao CRI e à LCI) → Papel; mais da metade em FOF (FII,
 --     cotas de outros FIIs) → FOF. (b) Senão, o Segmento_Atuacao específico do informe geral (Logística, Shoppings,
 --     Varejo, Lajes Corporativas ou Escritórios, Residencial, Hospital, Hotel, Educacional). (c) Senão ("Multicategoria",
---     "Outros", "Híbrido", "Títulos e Val. Mob." ou vazio) → Híbrido. (d) Correção manual (tabela MANUAL do script):
---     FIIs de tijolo que declaram "Multicategoria" ou "Outros" e cujo tipo de uso do imóvel a CVM não permite separar
---     (o informe trimestral não o traz). FII sem informe mensal fica sem setor.
---   MXRF11 (Maxi Renda): Papel 70,9% → Papel, regra (a) (declara "Logística" desde 08/2025; até 07/2025, "Híbrido").
+--     "Outros", "Híbrido", "Títulos e Val. Mob." ou vazio) → Híbrido; outro valor faz o script falhar. (d) Correção
+--     manual (tabela MANUAL do script): FIIs de tijolo que declaram "Multicategoria" ou "Outros" e cujo tipo de uso
+--     do imóvel a CVM não permite separar (o informe trimestral não o traz). Vale depois de (a) e antes de (b).
+--     FII sem informe mensal fica sem setor.
+--   MXRF11 (Maxi Renda): Papel 70,9% em CRI/CRA → Papel, regra (a) (declara "Logística" desde 08/2025; até 07/2025,
+--     "Híbrido").
 --   KNCR11: Papel 87,0% → Papel, regra (a).
 --   XPML11 (FOF 25,3%) e VISC11: "Shoppings" declarado, regra (b).
---   HGLG11 (Pátria Log) e BTLG11 (BTG Pactual Logística): "Multicategoria", imóveis de 98,0% e 88,4% do ativo →
---     Logística, regra (d): fundos de galpões logísticos.
---   HGRU11 (Pátria Renda Urbana): "Outros", imóveis de 90,6% do ativo → Varejo, regra (d): fundo de imóveis de varejo.
+--   HGLG11 (Pátria Log) e BTLG11 (BTG Pactual Logística): "Multicategoria", 98,0% e 88,4% do ativo fora de Papel e
+--     FOF → Logística, regra (d): fundos de galpões logísticos.
+--   HGRU11 (Pátria Renda Urbana): "Outros", 90,6% do ativo fora de Papel e FOF → Varejo, regra (d): fundo de imóveis
+--     de varejo.
 --   KNRI11 (92,3% fora de Papel e FOF) e FTCE11 (87,4%): "Multicategoria" → Híbrido, regra (c).
 -- Chave natural: cnpj (UNIQUE) e o nome (NOT EXISTS), porque o K5 cria emissores pelo nome do Cadastro, sem CNPJ.
 -- Emissor que a carga do K5 já criou mantém o id e recebe CNPJ, código CVM e setor do seed; os ativos de 1.6 e 1.7
 -- acham o emissor pela chave natural, por meio da visão temporária seed_issuer (BD-2).
 CREATE TEMP VIEW seed_issuer AS
-SELECT v.id::uuid AS id, v.sector_id::uuid AS sector_id, v.name, v.kind::issuer_kind AS kind, v.cnpj, v.cvm_code
+SELECT v.id::uuid AS id, COALESCE(fs.id, v.sector_id::uuid) AS sector_id, v.name, v.kind::issuer_kind AS kind,
+  v.cnpj, v.cvm_code
 FROM (VALUES
   ('00000000-0000-0000-0000-000000000401', '00000000-0000-0000-0000-000000000303', 'PETROLEO BRASILEIRO S.A. PETROBRAS', 'COMPANY', '33000167000101', '9512'),
   ('00000000-0000-0000-0000-000000000402', '00000000-0000-0000-0000-000000000306', 'VALE S.A.', 'COMPANY', '33592510000154', '4170'),
@@ -198,7 +220,11 @@ FROM (VALUES
   -- FII Opportunity (FTCE11): emissor sem ativo no seed (caso de LEFT JOIN) e o único FII da fonte com imóveis
   -- das 4 classes no informe trimestral (2.7). Nome do Cadastro de Instrumentos (com os dois espaços), CNPJ do informe.
   ('00000000-0000-0000-0000-000000000449', '00000000-0000-0000-0000-000000000339', 'OPPORTUNITY FDO INV IMOB  RESPONS LIMITADA', 'FUND', '01235622000161', NULL)
-) AS v (id, sector_id, name, kind, cnpj, cvm_code);
+) AS v (id, sector_id, name, kind, cnpj, cvm_code)
+-- Segmento de FII pela chave natural (pai "Fundos Imobiliários", nome), como em 1.2; os dois UPDATE abaixo também.
+LEFT JOIN seed_fii_segment g ON g.id = v.sector_id::uuid
+LEFT JOIN sectors fs ON fs.name = g.name
+  AND fs.parent_id = (SELECT id FROM sectors WHERE parent_id IS NULL AND name = 'Fundos Imobiliários');
 
 INSERT INTO issuers (id, sector_id, name, kind, cnpj, cvm_code)
 SELECT s.id, s.sector_id, s.name, s.kind, s.cnpj, s.cvm_code
@@ -12324,6 +12350,6 @@ LEFT JOIN users u ON u.email = v.email
 LEFT JOIN portfolios p ON p.user_id = u.id AND p.name = v.portfolio
 ON CONFLICT DO NOTHING;
 
-DROP VIEW seed_asset_key, seed_issuer;
+DROP VIEW seed_asset_key, seed_issuer, seed_fii_segment;
 
 COMMIT;
