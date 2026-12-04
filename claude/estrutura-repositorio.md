@@ -40,6 +40,7 @@ carteira-b3/
 │   ├── handoff-ux.md                [U2/U3] link do arquivo Figma e do frame de cada tela (preenchido em 30/10)
 │   ├── design-tokens.md             [U1] tabela de tokens do design system (espelho das variáveis do Figma)
 │   ├── microcopy.md                 [U4] textos do "como foi calculado", indexados por formulaCode
+│   ├── deploy-azure.md              desenho e passo a passo do deploy público (D70); plano em deploy-azure-plano.md
 │   └── enunciadoBancoDeDados.md
 ├── projetoEngSoftware.md            [ok] enunciado de Engenharia de Software
 │
@@ -79,12 +80,16 @@ carteira-b3/
 ├── data/
 │   └── raw/                         arquivos brutos das fontes externas (bronze); só o .gitkeep vai para o Git
 ├── docker/
-│   └── postgres/
-│       └── init/
-│           └── 01-create-test-db.sql   [ok] cria carteira_test e carteira_shadow na primeira subida
+│   ├── postgres/
+│   │   └── init/
+│   │       └── 01-create-test-db.sql   [ok] cria carteira_test e carteira_shadow na primeira subida
+│   ├── caddy/
+│   │   └── Caddyfile                site, HTTPS e proxy da API no deploy (D70)
+│   └── deploy/                      scripts da VM do deploy: create-vm, setup-vm, release e first-load (D70); filtro do histórico de cotações (D71)
 ├── docs/
 │   └── roteiro-demonstracao.md      [R1] roteiro da apresentação do S1 (09/12/2026), com plano B
 ├── docker-compose.yml               [ok] serviço postgres; perfil `app` com migrate, api e worker (chore/K1-backend-docker)
+├── docker-compose.deploy.yml       soma-se ao docker-compose.yml na VM do deploy (D70)
 ├── .dockerignore                    contexto de build das imagens: exclui .env, node_modules, builds e pastas que não entram na imagem
 │
 ├── backend/                         [K1] criado pelo Nest CLI; dono: agente backend

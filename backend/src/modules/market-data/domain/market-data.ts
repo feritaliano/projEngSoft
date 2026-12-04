@@ -86,10 +86,14 @@ export interface ClosePoint {
 
 /** Port: reads closes (K7, K8). */
 export abstract class QuoteReader {
-  /** Closes of the assets up to `until`, oldest first; an asset without any close is absent from the map. */
+  /**
+   * Closes of the assets up to `until`, oldest first; an asset without any close is absent from the map. With `since`,
+   * the closes of an asset start at its last one on or before that date.
+   */
   abstract closesUntil(
     assetIds: readonly string[],
     until: LocalDate,
+    since?: LocalDate,
   ): Promise<ReadonlyMap<string, readonly ClosePoint[]>>;
 }
 

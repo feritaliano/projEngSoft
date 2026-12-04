@@ -114,6 +114,36 @@ describe('Market-data readers (integration, K7)', () => {
     ).toBe(0);
   });
 
+  it('reads the closes of each asset from its last one on or before a date', async () => {
+    const from = async (since: string) => {
+      const closes = await app
+        .get(QuoteReader)
+        .closesUntil(
+          [petr4, petr4, vale3],
+          LocalDate.parse('2026-11-12'),
+          LocalDate.parse(since),
+        );
+      return [petr4, vale3].map((id) =>
+        closes.get(id)?.map((close) => close.date),
+      );
+    };
+
+    // VALE3 has no close before its first one: it starts there.
+    await expect(from('2026-11-11')).resolves.toEqual([
+      ['2026-11-11', '2026-11-12'],
+      ['2026-11-12'],
+    ]);
+    // A Sunday after the last close, and a day before the first one.
+    await expect(from('2026-11-15')).resolves.toEqual([
+      ['2026-11-12'],
+      ['2026-11-12'],
+    ]);
+    await expect(from('2026-11-01')).resolves.toEqual([
+      ['2026-11-10', '2026-11-11', '2026-11-12'],
+      ['2026-11-12'],
+    ]);
+  });
+
   it('reads the index values up to a date, oldest first, in plain notation', async () => {
     await expect(
       app

@@ -1,4 +1,4 @@
-import { Controller, Get, Logger, Param } from '@nestjs/common';
+import { Controller, Get, Ip, Logger, Param } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { FastifyError } from 'fastify';
@@ -9,6 +9,11 @@ const PROBLEM_JSON = 'application/problem+json; charset=utf-8';
 
 @Controller('probe')
 class ProbeController {
+  @Get('client-ip')
+  clientIp(@Ip() ip: string) {
+    return { ip };
+  }
+
   @Get(':id')
   show(@Param('id') id: string) {
     return { id };
@@ -53,6 +58,29 @@ describe('ApiFastifyAdapter: router errors and shutdown in problem+json (D52, K2
 
   afterEach(async () => {
     await app.close();
+  });
+
+  // The login rate limit counts by this address (D70).
+  it.each([
+    [
+      'the visitor sent by the proxy of the private network',
+      '172.18.0.5',
+      '203.0.113.7',
+    ],
+    [
+      'the connection itself when it comes from the internet',
+      '198.51.100.9',
+      '198.51.100.9',
+    ],
+  ])('takes as client IP %s', async (_case, remoteAddress, ip) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/probe/client-ip',
+      remoteAddress,
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+    });
+
+    expect(response.json()).toEqual({ ip });
   });
 
   it('answers a malformed URL (FST_ERR_BAD_URL) with 400 problem+json, without echoing the URL', async () => {
