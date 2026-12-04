@@ -380,6 +380,25 @@ describe('market numbers of a portfolio (B8–B11, D64)', () => {
     expect(quotes.closesUntil).toHaveBeenCalledWith(
       [ID(1), ID(2), ID(3)],
       LocalDate.parse('2026-11-10'),
+      LocalDate.parse('2026-11-09'),
+    );
+  });
+
+  it.each([
+    ['the first operation', '2026-11-05', '2026-11-05'],
+    ['the previous close, when nothing is older', '2026-11-10', '2026-11-09'],
+  ])('reads the closes since %s', async (_, bought, since) => {
+    const { list, quotes } = setup(
+      [[1, [buy(bought, '10', '30', '0', at)]]],
+      market,
+    );
+
+    await list.execute(ANA, P1);
+
+    expect(quotes.closesUntil).toHaveBeenCalledWith(
+      [ID(1)],
+      LocalDate.parse('2026-11-10'),
+      LocalDate.parse(since),
     );
   });
 

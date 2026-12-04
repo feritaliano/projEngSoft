@@ -36,11 +36,13 @@ const catalog = new Map(
     .map((line) => line.split(',')),
 );
 const byTicker = new Map();
+const years = [];
 let header;
 for await (const line of createInterface({
   input: process.stdin.setEncoding('latin1'),
 })) {
   header ??= line;
+  if (line.startsWith('00COTAHIST.')) years.push(Number(line.slice(11, 15)));
   // Posições do leiaute do COTAHIST, as mesmas do cotahist-file.ts.
   if (!line.startsWith('01') || line.slice(24, 27) !== '010') continue;
   const ticker = line.slice(12, 24).trim();
@@ -53,6 +55,12 @@ for await (const line of createInterface({
   else byTicker.set(ticker, [quote]);
 }
 
+// Sem os anos recentes, um desdobramento deles ficaria no meio do histórico.
+assert.deepEqual(
+  years,
+  Array.from({ length: new Date().getFullYear() - 2015 }, (_, i) => 2016 + i),
+  `Faltam ou sobram anos de COTAHIST: ${years}`,
+);
 const out = [header];
 for (const quotes of byTicker.values()) {
   quotes.sort((a, b) => a.date.localeCompare(b.date));

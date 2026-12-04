@@ -120,6 +120,13 @@ export class PortfolioValuation {
       return { timeline, calculation };
     });
     const assetIds = timelines.map((timeline) => timeline.assetId);
+    // Nothing is valued before the first operation, except by the previous close (the day change).
+    const closesSince = calculated
+      .map(({ calculation }) => calculation.steps[0].item.date)
+      .reduce(
+        (min, date) => (min.isAfter(date) ? date : min),
+        previousCloseDate ?? asOf,
+      );
     const [refs, closes, indexes] = await Promise.all([
       this.details.refsOf(
         timelines.flatMap((timeline) =>
@@ -131,7 +138,7 @@ export class PortfolioValuation {
         ),
       ),
       closeDate
-        ? this.quotes.closesUntil(assetIds, closeDate)
+        ? this.quotes.closesUntil(assetIds, closeDate, closesSince)
         : new Map<string, readonly ClosePoint[]>(),
       options.history && closeDate
         ? indexesUntil(this.indexes, closeDate)

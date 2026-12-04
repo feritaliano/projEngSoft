@@ -97,6 +97,12 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const utcMidnight = (date: LocalDate) =>
   new Date(`${date.toString()}T00:00:00.000Z`);
 
+/** One series per row (array_agg): years of daily values as Prisma rows made the portfolio screens 3 times slower (D71). */
+interface Series {
+  readonly dates: string[];
+  readonly values: string[];
+}
+
 /** Closes by asset, one query (K7, K8). */
 @Injectable()
 export class PrismaQuoteReader extends QuoteReader {
@@ -107,32 +113,29 @@ export class PrismaQuoteReader extends QuoteReader {
   async closesUntil(
     assetIds: readonly string[],
     until: LocalDate,
+    since?: LocalDate,
   ): Promise<ReadonlyMap<string, readonly ClosePoint[]>> {
-    const closes = new Map<string, ClosePoint[]>();
     if (assetIds.length === 0) {
-      return closes;
+      return new Map();
     }
-    const rows = await this.prisma.quote.findMany({
-      where: {
-        assetId: { in: [...new Set(assetIds)] },
-        quoteDate: { lte: utcMidnight(until) },
-      },
-      select: { assetId: true, quoteDate: true, close: true },
-      orderBy: [{ assetId: 'asc' }, { quoteDate: 'asc' }],
-    });
-    for (const row of rows) {
-      const point = {
-        date: isoDate(row.quoteDate),
-        close: row.close.toFixed(),
-      };
-      const list = closes.get(row.assetId);
-      if (list) {
-        list.push(point);
-      } else {
-        closes.set(row.assetId, [point]);
-      }
-    }
-    return closes;
+    const rows = await this.prisma.$queryRaw<(Series & { assetId: string })[]>`
+      SELECT asset_id AS "assetId",
+        array_agg(to_char(quote_date, 'YYYY-MM-DD') ORDER BY quote_date) AS dates,
+        array_agg(trim_scale(close)::text ORDER BY quote_date) AS values
+      FROM (SELECT DISTINCT unnest(${assetIds}::uuid[]) AS asset_id) a
+      CROSS JOIN LATERAL (
+        SELECT coalesce(max(quote_date), '-infinity') AS first_date FROM quotes q
+        WHERE q.asset_id = a.asset_id AND q.quote_date <= ${since?.toString() ?? null}::date
+      ) f
+      JOIN quotes USING (asset_id)
+      WHERE quote_date BETWEEN first_date AND ${until.toString()}::date
+      GROUP BY asset_id`;
+    return new Map(
+      rows.map(({ assetId, dates, values }) => [
+        assetId,
+        dates.map((date, i) => ({ date, close: values[i] })),
+      ]),
+    );
   }
 }
 
@@ -147,18 +150,15 @@ export class PrismaIndexValueReader extends IndexValueReader {
     code: MarketIndexCode,
     until: LocalDate,
   ): Promise<readonly IndexPoint[]> {
-    const rows = await this.prisma.indexValue.findMany({
-      where: {
-        economicIndex: { code },
-        referenceDate: { lte: utcMidnight(until) },
-      },
-      select: { referenceDate: true, value: true },
-      orderBy: { referenceDate: 'asc' },
-    });
-    return rows.map((row) => ({
-      date: isoDate(row.referenceDate),
-      value: row.value.toFixed(),
-    }));
+    const [series] = await this.prisma.$queryRaw<[Series?]>`
+      SELECT array_agg(to_char(reference_date, 'YYYY-MM-DD') ORDER BY reference_date) AS dates,
+        array_agg(trim_scale(value)::text ORDER BY reference_date) AS values
+      FROM index_values JOIN economic_indexes e ON e.id = economic_index_id
+      WHERE e.code = ${code} AND reference_date <= ${until.toString()}::date
+      GROUP BY e.id`;
+    return (
+      series?.dates.map((date, i) => ({ date, value: series.values[i] })) ?? []
+    );
   }
 }
 
