@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepara a VM (Ubuntu 24.04): Docker, swap e ~/carteira/.env com segredos aleatórios. Pode rodar de novo.
-# No PC: ssh <usuario@endereco> 'bash -s' -- <endereco> < docker/deploy/setup-vm.sh
+# No PC: ssh <endereço> 'bash -s' -- <endereço> < docker/deploy/setup-vm.sh
 set -euo pipefail
 site=${1:?informe o endereço público do site}
 

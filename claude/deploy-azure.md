@@ -31,13 +31,13 @@ Tudo roda numa VM Linux. Da internet só se chega ao Caddy e ao SSH, que aceita 
 | `docker/caddy/Caddyfile`, `frontend/Dockerfile` e `frontend/Dockerfile.dockerignore` (novos) | Compilam o site e o servem com o Caddy |
 | `frontend/angular.json` e `environment.deploy.ts` | Configuração `deploy`, em que o site chama a API no mesmo endereço; desenvolvimento e CI não mudam |
 | Adapter HTTP da API | Lê o IP do visitante informado pelo Caddy; sem isso, todos dividem um único limite de login |
-| Este documento | Ganha o passo a passo da instalação e da atualização |
+| `docker/deploy/` (novo) | Scripts que criam e preparam a VM, publicam versões e fazem a carga inicial |
 
 Não há mudança no schema nem nas regras de negócio.
 
 ## Configuração e dados do servidor
 - **`.env` próprio**, criado na VM e fora do Git: senhas e segredo novos, `NODE_ENV=production` e `AUTH_RATE_LIMIT_MAX=20`, o máximo aceito em produção. Quem está no mesmo Wi-Fi costuma sair com o mesmo IP e divide esses 20 logins ou cadastros por minuto.
-- **Banco novo:** migrations, seed e catálogo completo da B3, nessa ordem. Depois, reiniciar o worker para ele buscar os pregões desde 12/11.
+- **Banco novo:** migrations, seed, catálogo completo da B3 e cotações de 2025 e 2026, nessa ordem. Depois o worker sobe e busca os pregões que faltam.
 - **Contas do seed:** a senha da conta de demonstração é trocada no servidor, e as outras 9 contas fictícias ficam sem acesso. Isso é feito antes de o site subir.
 - **Swagger:** desligado em produção. Para mostrá-lo na apresentação, usar o ambiente local.
 
@@ -57,9 +57,10 @@ O crédito cobre os 12 meses. Se a assinatura for esquecida, a Azure a desativa;
 |---|---|---|
 | API | 72 MB | 276 MB (20 logins juntos, depois 30 acessos simultâneos por 40 s) |
 | Worker | 120 MB | 169 MB (buscando os pregões atrasados) |
-| PostgreSQL | 50 MB | 67 MB |
+| PostgreSQL | 50 MB | 140 MB (cargas anuais de cotações) |
+| Carga inicial (catálogo e cotações) | — | 245 MB, com a API ainda parada |
 
-Os picos somam cerca de 510 MB, sem contar o Caddy e o Linux. Cabe em 1 GB, com pouca folga. Com a API limitada a 180 MB, os 20 logins simultâneos a derrubaram. Por isso:
+Com o site no ar, os picos somam menos de 600 MB, sem contar o Caddy e o Linux. Cabe em 1 GB, com pouca folga. Com a API limitada a 180 MB, os 20 logins simultâneos a derrubaram. Por isso:
 - a VM tem 2 GB de swap, e a API não tem limite próprio de memória;
 - as imagens são compiladas no PC e enviadas prontas, porque compilar na VM gastaria memória demais;
 - o teste de 07/12 repete os 20 logins na VM, que tem CPU mais fraca que a do PC.
@@ -85,3 +86,24 @@ Os picos somam cerca de 510 MB, sem contar o Caddy e o Linux. Cabe em 1 GB, com 
 - A tela mostra o fechamento do último pregão, carregado pelo worker do servidor.
 - O banco e a API não respondem pela internet, a não ser pelo Caddy.
 - A senha de demonstração que está no repositório não entra no site público.
+
+## Instalação
+Rodar no PC, na raiz do repositório, com o Docker ligado (no Windows, no Git Bash).
+
+1. **Chave SSH:** `ssh-keygen -t ed25519 -f ~/.ssh/carteira-b3`. Para o `ssh` usá-la sozinho, aponte-a em `~/.ssh/config`:
+   ```
+   Host *.cloudapp.azure.com
+     User azureuser
+     IdentityFile ~/.ssh/carteira-b3
+   ```
+2. **VM:** em [portal.azure.com](https://portal.azure.com), abra o Cloud Shell (ícone `>_`, opção Bash), rode `SSH_KEY='<conteúdo de ~/.ssh/carteira-b3.pub>'` e cole o `docker/deploy/create-vm.sh`. No fim ele mostra o endereço, chamado abaixo de `<endereço>`.
+3. **Preparar a VM:** `ssh <endereço> 'bash -s' -- <endereço> < docker/deploy/setup-vm.sh`
+4. **Enviar o sistema:** `docker/deploy/release.sh <endereço>`
+5. **Enviar os arquivos da B3** para `~/carteira/data/raw/` com `scp`: `InstrumentsConsolidatedFile_AAAAMMDD.csv` e `COTAHIST_DDDMMAAAA.TXT` do mesmo pregão, `COTAHIST_A2025.ZIP` e `COTAHIST_A2026.ZIP` (endereços em `database/docs/fontes-poc.md`).
+6. **Carga inicial, uma vez só:** `ssh <endereço> carteira/docker/deploy/first-load.sh`. No fim, o site está no ar.
+
+## Uso
+- **Senha da conta de demonstração:** `ssh <endereço> cat carteira/demo-password.txt`
+- **Publicar uma versão nova:** `docker/deploy/release.sh <endereço>`
+- **Ver se está tudo de pé:** `ssh <endereço> 'cd carteira && docker compose ps'`
+- **Apagar tudo na Azure:** no Cloud Shell, `az group delete -n carteira-b3`. Apaga também o banco do site.

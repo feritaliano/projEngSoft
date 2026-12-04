@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica a versão desta pasta: compila as imagens no PC, envia para a VM e atualiza os serviços.
-# Uso: docker/deploy/release.sh <usuario@endereco>
+# Uso: docker/deploy/release.sh <endereço>
 set -euo pipefail
-host=${1:?informe usuario@endereco}
+host=${1:?informe o endereço da VM}
 cd "$(dirname "$0")/../.."
 
 docker build -f backend/Dockerfile --target migrate -t carteira-b3-migrate:site .
