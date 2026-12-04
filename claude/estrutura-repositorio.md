@@ -87,6 +87,7 @@ carteira-b3/
 │   │   └── Caddyfile                site, HTTPS e proxy da API no deploy (D70)
 │   └── deploy/                      scripts da VM do deploy: create-vm, setup-vm, release e first-load (D70); filtro do histórico de cotações (D71)
 ├── docs/
+│   ├── diagrama-deploy.{png,svg}    diagrama do deploy para a apresentação (D70)
 │   └── roteiro-demonstracao.md      [R1] roteiro da apresentação do S1 (09/12/2026), com plano B
 ├── docker-compose.yml               [ok] serviço postgres; perfil `app` com migrate, api e worker (chore/K1-backend-docker)
 ├── docker-compose.deploy.yml       soma-se ao docker-compose.yml na VM do deploy (D70)

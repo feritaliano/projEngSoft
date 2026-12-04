@@ -83,7 +83,7 @@ Com o site no ar, os picos somam menos de 600 MB, sem contar o Caddy e o Linux. 
 2. **04 e 05/12, Claude:** arquivos do deploy na branch `feat/deploy-azure`, testados no Docker local.
 3. **05 e 06/12, juntos:** criar a VM, instalar e carregar os dados.
 4. **07/12:** passar o roteiro de demonstração no endereço público, no computador e no celular, e decidir.
-5. **Depois de 09/12:** merge na `main`. Até lá, a VM roda as imagens da branch, e a `main` fica como a versão do S1.
+5. **04/12, usuário:** merge na `main` (PR #87), antes do previsto (era depois de 09/12). A VM roda o mesmo código.
 
 ## Pronto quando
 - O endereço público abre com HTTPS, e o login continua válido depois de recarregar a página.
