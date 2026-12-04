@@ -93,7 +93,8 @@ export function lineChart(data: LineChartData, style: ChartStyle): EChartsCoreOp
         type: 'line',
         name: s.name,
         data: s.values.map((value) => (value === null ? null : Number(value))),
-        showSymbol: false,
+        // A single value draws no line: the first month of a portfolio would be blank.
+        showSymbol: s.values.filter((value) => value !== null).length === 1,
         itemStyle: { color },
         lineStyle: { color, width: 2, type: s.dashed ? [6, 4] : 'solid' },
         areaStyle: s.area ? { color, opacity: 0.12 } : undefined,

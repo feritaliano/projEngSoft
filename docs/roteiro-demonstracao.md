@@ -87,7 +87,7 @@ Tempo total: **9 min 30 s**, com 30 s de folga para os 10 min. Na apresentação
 - **Clicar:** em **Ativos**, no topo, e busque `magazine`. Aparece a **MGLU3** (Magazine Luiza), que não está no seed: veio do Cadastro de Instrumentos da B3 pela carga do K5. **Falar:** a busca não diferencia maiúsculas nem acentos ("telefonica" acha a VIVT3).
 - **Clicar:** no **+** da linha da MGLU3 ("Lançar operação de MGLU3"). Em "Em qual carteira lançar MGLU3?", escolha **Apresentação** e clique em **Continuar**.
 - **Preencher:** Compra; o Ativo já vem preenchido; Corretora **XP Investimentos**; Quantidade `100`; Preço `10,00`; Custos `1,00`. O Resumo mostra total com custos R$ 1.001,00 e posição 0 → 100.
-- **Clicar:** **Lançar compra** e depois **Ver carteira**. A MGLU3 aparece com 100 ações e preço médio **R$ 10,01**. **Falar:** os custos entram no preço médio, e a posição já aparece com o valor de mercado do último fechamento. No lugar dos gráficos, a tela diz que eles aparecem a partir do próximo fechamento.
+- **Clicar:** **Lançar compra** e depois **Ver carteira**. A MGLU3 aparece com 100 ações e preço médio **R$ 10,01**. **Falar:** os custos entram no preço médio, e a posição já aparece com o valor de mercado do último fechamento. No lugar dos gráficos, a tela diz que eles aparecem a partir do próximo fechamento (no ensaio depois das 21:30, com o fechamento do dia já carregado, eles aparecem com um ponto só).
 
 ### 8. Exclusão com confirmação (7:50–8:15)
 - **Clicar:** em **Carteiras**, no topo, e na lixeira do cartão **Apresentação**. O diálogo avisa que apaga a carteira e a operação lançada nela, e o botão só habilita depois de digitar `Apresentação`. Digite o nome e clique em **Excluir carteira**.

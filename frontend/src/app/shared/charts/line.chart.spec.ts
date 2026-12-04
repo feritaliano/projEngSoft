@@ -66,6 +66,18 @@ describe('lineChart (the only place the API strings become number, FE-1)', () =>
     expect(option.xAxis.axisLabel.interval).toBe(showLabel);
   });
 
+  it('marks the point of a series with a single value, which draws no line', () => {
+    const symbols = (values: (string | null)[]) =>
+      (
+        lineChart({ ...DATA, series: [{ ...DATA.series[0], values }] }, STYLE) as {
+          series: { showSymbol: boolean }[];
+        }
+      ).series[0].showSymbol;
+    expect(symbols(['1'])).toBe(true);
+    expect(symbols(['1', null])).toBe(true);
+    expect(symbols(['1', '2'])).toBe(false);
+  });
+
   it('has no toolbox: no image or data export (D59b)', () => {
     expect(lineChart(DATA, STYLE)).not.toHaveProperty('toolbox');
   });

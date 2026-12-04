@@ -11,7 +11,7 @@ test('on a phone, the price goes below the name and the charts take the width of
   await signIn(page);
   await page.goto('/ativos/PETR4');
   const name = page.getByRole('heading', { name: 'PETR4', level: 1 });
-  // The last close in money, with its cents: the axis of the chart has none, and the phone draws no end label.
+  // The last close in money: .first() is the price of the header, before the axis of the chart.
   const price = page.getByText(/^\s*R\$\s[\d.]+,\d{2}\s*$/).first();
   const launch = page.getByRole('button', { name: 'Lançar operação' });
   await expect(name).toBeVisible();

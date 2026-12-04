@@ -22,7 +22,7 @@ import {
 } from './support';
 
 // R1: the S1 from end to end against the real API and the seed (job e2e), no mock. The first test starts from a new
-// account, so it depends on nothing of the seed but the catalog and the brokers.
+// account, so it depends on nothing of the seed but the catalog, the brokers and the market data.
 
 const openTab = async (page: Page, name: 'Resumo' | 'Histórico') => {
   await tabs(page).getByRole('link', { name }).click();
