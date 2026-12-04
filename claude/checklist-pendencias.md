@@ -34,16 +34,16 @@
 - [x] **Agente de frontend: FE-3** (25–26/11): E2E local contra `carteira_test` documentado (N1), N2–N5, actions dos jobs `frontend` e `e2e` (N7), checklist dos PRs (N8). **Feito (PR #77, mesclado em 29/11, com atraso).**
 - [x] **Agente de frontend: R1-b** (25–26/11): estados mobile com teste, projeto Playwright em 390 px com axe, checagem a 320 px (A-2, A-4). **Feito (PRs #76 e #78, mesclados em 29/11, com atraso).**
 - [x] **Agente de frontend: W5** (27/11–02/12): Lista e Detalhe com valor de mercado, alocação, evolução e rentabilidade (ngx-echarts). **Feito (PR #80, mesclado em 29/11).**
-- [ ] **Agente de frontend: W6** (30/11–03/12): página do ativo só com C2 e C3.
+- [x] **Agente de frontend: W6** (30/11–03/12): página do ativo só com C2 e C3. **Feito (PR #82, mesclado em 30/11).**
 - [ ] **Agente de banco: P4 (relatório da Parte 2)**, 28/11–30/11, depois do DADOS. **Enviar a Parte 2 até 30/11** (prazo da disciplina: 07/12).
 - [ ] **Agente de UX/UI: U7c** (até 05/12): handoff e tokens alinhados ao que foi entregue (A-5).
 - [ ] **Você: PL1**, o calendário de entregas de ES (vencido em 19/11), e **PL2**, o retorno da Parte 1 de BD (se não chegar até 26/11, o P4 segue com uma nota).
 
 ## 3a. Gatilhos e fechamento
-- [ ] **01/12, G-S2a:** TWR não conferido → sai o B10 (ficam B8, B9 e B11).
-- [ ] **03/12, G-S2b:** gráficos não prontos → ficam os números.
+- [x] **01/12, G-S2a:** TWR não conferido → sai o B10 (ficam B8, B9 e B11). **Não acionado: TWR conferida em 28/11.**
+- [x] **03/12, G-S2b:** gráficos não prontos → ficam os números. **Não acionado: gráficos prontos em 30/11.**
 - [ ] **04/12:** nada do S1 muda depois desta data.
-- [ ] **FECHO** (04–06/12): E2E, axe e teclado nas telas novas, README, roteiro de demonstração, tag `s1`.
+- [x] **FECHO** (04–06/12): E2E, axe e teclado nas telas novas, README, roteiro de demonstração. **Feito em 03/12 (PR #86);** a tag `s1` é sua (seção 4).
 - [x] **Você:** se o BD-4 ou o K7 listarem desdobramento ou grupamento na janela do histórico de algum ativo do seed, decidir no mesmo dia (sem o E1, o evento distorce valor e rentabilidade). **Decidido em 26/11/2026: seed sem mudança, aviso para o K7 em fontes-poc.md 6.2.**
 
 ## 4. Decisões e conferências suas (antes de 06/12)
