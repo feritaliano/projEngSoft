@@ -69,7 +69,12 @@ export function lineChart(data: LineChartData, style: ChartStyle): EChartsCoreOp
       axisLine: { lineStyle: { color: style.grid } },
       axisTick: { show: false },
       // The labels the caller picks; else ECharts spaces them, and on mobile a label every 2 points (months).
-      axisLabel: { ...text, interval: data.showLabel ?? (style.compact ? 1 : 'auto') },
+      axisLabel: {
+        ...text,
+        interval: data.showLabel ?? (style.compact ? 1 : 'auto'),
+        // Years of history have more labels than a phone fits.
+        hideOverlap: true,
+      },
     },
     yAxis: {
       type: 'value',

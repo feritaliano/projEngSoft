@@ -118,6 +118,8 @@ Leva as cotações de 2025 para trás, até 2016, cada ativo a partir do seu úl
    docker compose run --rm -T --no-deps worker node dist/main.ingest-indexes.js --from 2016-01-01 --to 2024-12-31
    ```
 
+**Feito em 04/12/2026:** 879.630 cotações novas (1,46 milhão no total, de 1.978 ativos) e os três índices desde 04/01/2016. Com 20 logins juntos e 30 acessos simultâneos por 40 s, nenhum erro em 3.470 respostas; cada tela abre em até 0,3 s para quem está sozinho. O banco de antes da carga está em `~/backup-antes-historico.dump`, na VM.
+
 Para desfazer: `DELETE FROM quotes WHERE quote_date < '2025-01-01'` e o mesmo em `index_values` (`reference_date`). Antes de carregar os índices de novo, apague também o registro da carga do CDI, senão ela é pulada: `DELETE FROM ops.ingestion_runs WHERE source = 'BCB_SGS_CDI' AND reference_date = '2024-12-31'`.
 
 ## Uso
