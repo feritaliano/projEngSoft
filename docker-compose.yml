@@ -13,13 +13,15 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: carteira_dev
+    # Só esta máquina acessa: sem o 127.0.0.1, a rede inteira (Wi-Fi) alcançaria o banco e a API.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    # -h: na primeira subida, o servidor provisório da inicialização só responde pelo socket e pareceria pronto.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d carteira_dev"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d carteira_dev"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -55,7 +57,7 @@ services:
     environment:
       DATABASE_HOST: postgres
     ports:
-      - "${API_PORT:-3000}:${API_PORT:-3000}"
+      - "127.0.0.1:${API_PORT:-3000}:${API_PORT:-3000}"
     depends_on:
       postgres:
         condition: service_healthy

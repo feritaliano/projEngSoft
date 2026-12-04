@@ -161,6 +161,7 @@ E-mail ou senha errados não são erro de campo: o 401 mostra o aviso do frame "
 | type | REQUIRED, INVALID_VALUE | Escolha Compra ou Venda. |
 | assetId | REQUIRED | Escolha um ativo da lista. |
 | assetId | NOT_FOUND | Este ativo não está no catálogo. Escolha um da lista. |
+| assetId | TOO_LARGE (só ao salvar, D72) | Sua conta chegou ao limite de {max} ativos. Para usar outro, exclua todas as operações de um deles. |
 | brokerId | REQUIRED | Escolha a corretora. |
 | brokerId | NOT_FOUND | Esta corretora não está na lista. Escolha uma da lista. |
 | tradeDate | REQUIRED, INVALID_FORMAT | Informe a data do pregão (dd/mm/aaaa). |

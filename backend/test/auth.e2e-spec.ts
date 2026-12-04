@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { CurrentUser } from '../src/shared/presentation/auth-context';
 import type { AuthenticatedUser } from '../src/shared/presentation/auth-context';
@@ -178,6 +178,32 @@ describe('Auth (E2E, RN01, A1, A2, D39)', () => {
       expect(await prisma.userSession.count()).toBe(0);
     },
   );
+
+  it('login deletes the expired sessions of the user and keeps the others (D39)', async () => {
+    const first = await http()
+      .post('/api/v1/auth/register')
+      .send(ANA)
+      .expect(201);
+    const userId = (first.body.user as { id: string }).id;
+    const expired = await prisma.userSession.create({
+      data: {
+        userId,
+        familyId: randomUUID(),
+        tokenHash: 'a'.repeat(64),
+        createdAt: new Date(Date.now() - 2 * 86_400_000),
+        expiresAt: new Date(Date.now() - 86_400_000),
+      },
+    });
+
+    await http()
+      .post('/api/v1/auth/login')
+      .send({ email: ANA.email, password: ANA.password })
+      .expect(200);
+
+    const sessions = await prisma.userSession.findMany();
+    expect(sessions).toHaveLength(2);
+    expect(sessions.map(({ id }) => id)).not.toContain(expired.id);
+  });
 
   it('logs in with the e-mail in any casing and the token opens protected routes (A2)', async () => {
     const signUp = await http()

@@ -131,6 +131,13 @@ class Transaction implements OperationWrites {
     return Promise.resolve();
   }
 
+  /** Every row belongs to the same user in the unit tests. */
+  countUserAssets(): Promise<number> {
+    return Promise.resolve(
+      new Set(this.rows.map((row) => `${row.portfolioId}/${row.assetId}`)).size,
+    );
+  }
+
   insert(
     portfolioId: PortfolioId,
     draft: OperationDraft,

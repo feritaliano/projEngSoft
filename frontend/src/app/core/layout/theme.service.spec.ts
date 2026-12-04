@@ -25,13 +25,13 @@ describe('ThemeService (D65)', () => {
     localStorage.clear();
   });
 
-  it('starts from the theme the index.html script applied', () => {
+  it('starts from the theme theme.js applied', () => {
     root.dataset['theme'] = 'dark';
 
     expect(TestBed.inject(ThemeService).theme()).toBe('dark');
   });
 
-  it('with data-theme empty at startup (inline script did not run), applies the system theme', () => {
+  it('with data-theme empty at startup (theme.js did not run), applies the system theme', () => {
     systemDark = true;
 
     expect(TestBed.inject(ThemeService).theme()).toBe('dark');

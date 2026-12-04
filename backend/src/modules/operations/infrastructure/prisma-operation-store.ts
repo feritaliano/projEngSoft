@@ -102,6 +102,14 @@ class PrismaOperationWrites
     }
   }
 
+  async countUserAssets(portfolioId: PortfolioId): Promise<number> {
+    const [{ total }] = await this.tx.$queryRaw<[{ total: number }]>`
+      SELECT count(DISTINCT (o.portfolio_id, o.asset_id))::int AS total
+      FROM operations o JOIN portfolios p ON p.id = o.portfolio_id
+      WHERE p.user_id = (SELECT user_id FROM portfolios WHERE id = ${portfolioId}::uuid)`;
+    return total;
+  }
+
   async insert(
     portfolioId: PortfolioId,
     draft: OperationDraft,

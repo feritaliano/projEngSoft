@@ -67,7 +67,7 @@
             }
           },
           "400": {
-            "description": "Invalid body: errors[] names each field and why (D56): name REQUIRED or TOO_LONG; email REQUIRED, INVALID_FORMAT or TOO_LONG; password REQUIRED, TOO_SHORT or TOO_LONG; a field that should not exist is INVALID_VALUE.",
+            "description": "Invalid body: errors[] names each field and why (D56): name REQUIRED, TOO_LONG or INVALID_VALUE (control characters); email REQUIRED, INVALID_FORMAT or TOO_LONG; password REQUIRED, TOO_SHORT or TOO_LONG; a field that should not exist is INVALID_VALUE.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -820,7 +820,7 @@
             }
           },
           "400": {
-            "description": "Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND. type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE.",
+            "description": "Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND; assetId: TOO_LARGE { max } (an asset above the limit of the account, when saving). type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -927,7 +927,7 @@
             }
           },
           "400": {
-            "description": "Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND. type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE. replacesOperationId: INVALID_FORMAT, NOT_FOUND (the operation does not exist or belongs to another portfolio).",
+            "description": "Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND; assetId: TOO_LARGE { max } (an asset above the limit of the account, when saving). type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE. replacesOperationId: INVALID_FORMAT, NOT_FOUND (the operation does not exist or belongs to another portfolio).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1084,7 +1084,7 @@
             }
           },
           "400": {
-            "description": "Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND. type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE.",
+            "description": "Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND; assetId: TOO_LARGE { max } (an asset above the limit of the account, when saving). type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1719,7 +1719,7 @@
           "max": {
             "type": "number",
             "example": 150,
-            "description": "TOO_LONG: the maximum number of characters. TOO_LARGE of page and pageSize: the maximum value."
+            "description": "TOO_LONG: the maximum number of characters. TOO_LARGE of page and pageSize: the maximum value; of assetId: the maximum assets of an account."
           },
           "maxDecimals": {
             "type": "number",

@@ -33,7 +33,7 @@ export class FieldErrorParamsDto {
   @ApiPropertyOptional({
     example: 150,
     description:
-      'TOO_LONG: the maximum number of characters. TOO_LARGE of page and pageSize: the maximum value.',
+      'TOO_LONG: the maximum number of characters. TOO_LARGE of page and pageSize: the maximum value; of assetId: the maximum assets of an account.',
   })
   max?: number;
 

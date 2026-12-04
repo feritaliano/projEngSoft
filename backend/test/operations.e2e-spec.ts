@@ -1,5 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import request from 'supertest';
+import { OperationStore } from '../src/modules/operations/domain/operation-store';
+import type { PortfolioId } from '../src/modules/portfolios/domain/portfolio';
 import { PrismaService } from '../src/shared/infrastructure/prisma/prisma.service';
 import {
   createBroker,
@@ -659,6 +661,33 @@ describe('Operations (E2E, B2–B5, RN04–RN10, RN12)', () => {
       )
       .set('Authorization', ana.bearer)
       .expect(404);
+  });
+
+  it('counts the assets of every portfolio of the user, not of other users, for the limit (D72)', async () => {
+    await enter(buyPetr4());
+    await enter(buyPetr4());
+    await enter(buyPetr4({ assetId: catalog.assets.ITSA4 }));
+    const second = await http()
+      .post('/api/v1/portfolios')
+      .set('Authorization', ana.bearer)
+      .send({ name: 'Renda' })
+      .expect(201);
+    const bruno = await signUp(app, 'bruno-limit@example.com');
+    const other = await http()
+      .post('/api/v1/portfolios')
+      .set('Authorization', bruno.bearer)
+      .send({ name: 'Dele' })
+      .expect(201);
+    const path = (response: request.Response) =>
+      `/api/v1/portfolios/${(response.body as { id: string }).id}/operations`;
+    await post(buyPetr4(), ana, path(second)).expect(201);
+    await post(buyPetr4(), bruno, path(other)).expect(201);
+
+    const assets = await app
+      .get(OperationStore)
+      .write((tx) => tx.countUserAssets(portfolioId as PortfolioId));
+
+    expect(assets).toBe(3);
   });
 
   it('requires authentication (401)', async () => {

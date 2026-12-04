@@ -95,7 +95,7 @@ export class AuthController {
   @ApiCreatedResponse({ type: AuthResponseDto })
   @ApiProblemResponse(
     HttpStatus.BAD_REQUEST,
-    'Invalid body: errors[] names each field and why (D56): name REQUIRED or TOO_LONG; email REQUIRED, INVALID_FORMAT or TOO_LONG; password REQUIRED, TOO_SHORT or TOO_LONG; a field that should not exist is INVALID_VALUE.',
+    'Invalid body: errors[] names each field and why (D56): name REQUIRED, TOO_LONG or INVALID_VALUE (control characters); email REQUIRED, INVALID_FORMAT or TOO_LONG; password REQUIRED, TOO_SHORT or TOO_LONG; a field that should not exist is INVALID_VALUE.',
     {
       example: badRequestExample(`/${API_PREFIX}/auth/register`, [
         {

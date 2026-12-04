@@ -17,6 +17,7 @@ import {
 } from '../domain/operation';
 import { HistoryFilter, OperationHistory } from '../domain/operation-history';
 import { RuleViolationError } from '../domain/timeline-change';
+import { MAX_ASSETS_PER_USER } from './asset-limit';
 import { CreateOperation } from './create-operation.use-case';
 import { DeleteOperation } from './delete-operation.use-case';
 import { GetOperation } from './get-operation.use-case';
@@ -348,6 +349,39 @@ describe('CreateOperation (B2, B3, RN04, RN07, RN10)', () => {
     );
   });
 
+  it('rejects a new asset above the limit of the account, never one already held (D72)', async () => {
+    const { store, create, seed } = setup();
+    for (let i = 0; i < MAX_ASSETS_PER_USER - 1; i++) {
+      seed({ assetId: `asset-${i}` });
+    }
+
+    // The last one allowed, then one more operation of it.
+    await create.execute(ANA, P1, input());
+    await create.execute(ANA, P1, input());
+    await expect(
+      create.execute(ANA, P1, input({ assetId: ITSA4 })),
+    ).rejects.toMatchObject({
+      field: 'assetId',
+      code: 'TOO_LARGE',
+      params: { max: MAX_ASSETS_PER_USER },
+    });
+    expect(store.rows).toHaveLength(MAX_ASSETS_PER_USER + 1);
+  });
+
+  it('above the limit of assets, the ones already held stay usable (D72)', async () => {
+    const { create, update, seed } = setup();
+    const buy = seed();
+    for (let i = 0; i < MAX_ASSETS_PER_USER; i++) {
+      seed({ assetId: `asset-${i}` });
+    }
+
+    await update.execute(ANA, P1, buy.operation.id, { fees: '1.00' });
+    await create.execute(ANA, P1, input({ type: 'SELL', quantity: '10' }));
+    await expect(
+      create.execute(ANA, P1, input({ assetId: ITSA4 })),
+    ).rejects.toMatchObject({ field: 'assetId', code: 'TOO_LARGE' });
+  });
+
   it('answers not found for a portfolio of another user before touching the store (RN02)', async () => {
     const { store, create } = setup();
 
@@ -520,6 +554,20 @@ describe('UpdateOperation (B4, RN10)', () => {
     expect(store.calls).toEqual(
       expect.arrayContaining([`timeline:${PETR4}`, `timeline:${ITSA4}`]),
     );
+  });
+
+  it('at the limit of assets, moves the only operation of an asset but not one of two (D72)', async () => {
+    const { update, seed } = setup();
+    const buy = seed();
+    for (let i = 1; i < MAX_ASSETS_PER_USER; i++) {
+      seed({ assetId: `asset-${i}` });
+    }
+
+    await update.execute(ANA, P1, buy.operation.id, { assetId: ITSA4 });
+    seed({ assetId: ITSA4 });
+    await expect(
+      update.execute(ANA, P1, buy.operation.id, { assetId: PETR4 }),
+    ).rejects.toMatchObject({ field: 'assetId', code: 'TOO_LARGE' });
   });
 
   it('rejects moving a buy that the old asset still needs (RN10 in the old timeline)', async () => {

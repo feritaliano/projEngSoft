@@ -11,12 +11,18 @@ services:
   api:
     image: carteira-b3-backend:site
     ports: !reset []
+    # Usuário do banco sem superusuário, criado por docker/deploy/app-role.sh (D72); a senha do outro não chega aqui.
+    environment: &app_environment
+      POSTGRES_PASSWORD: ""
+      SHADOW_DATABASE_URL: ""
+      DATABASE_URL: postgresql://carteira_app:${APP_DB_PASSWORD:?}@postgres:5432/carteira_dev
     # A VM é lenta para subir a API; sem folga, o web desistiria de esperar.
     healthcheck:
       start_period: 120s
 
   worker:
     image: carteira-b3-backend:site
+    environment: *app_environment
 
   web:
     profiles: [app]

@@ -51,6 +51,9 @@ export class PlainPassword {
   }
 }
 
+// As in PortfolioName: PostgreSQL rejects NUL in text.
+const CONTROL_CHARACTERS = /\p{Cc}/u;
+
 /** Name shown in the app (RN01): trimmed, 1 to 150 characters (users.name). */
 export class PersonName {
   private constructor(private readonly value: string) {}
@@ -66,6 +69,13 @@ export class PersonName {
         'TOO_LONG',
         `must have at most ${NAME_MAX_LENGTH} characters`,
         { max: NAME_MAX_LENGTH },
+      );
+    }
+    if (CONTROL_CHARACTERS.test(name)) {
+      throw new InvalidValueError(
+        'name',
+        'INVALID_VALUE',
+        'must not contain control characters',
       );
     }
     return new PersonName(name);
