@@ -549,7 +549,7 @@ interface Detail {
                         <caption class="sr-only">
                           Posições encerradas
                         </caption>
-                        <!-- Columns of the sales (D69b), titles centered (D66c), no ⓘ. -->
+                        <!-- Columns of the sales (D69b), aligned as in the open ones (D66c), no ⓘ. -->
                         <thead class="bg-subtle text-label-sm text-secondary">
                           <tr class="border-y border-default">
                             <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-left">
@@ -616,7 +616,7 @@ interface Detail {
       </div>
     }
 
-    <!-- Titles and cells centered, each value under its title (D66c); the Ativo column, title and cells, on the left. -->
+    <!-- Titles and cells centered, each value under its title, except the Ativo column, on the left (D66c). -->
     <ng-template #columns>
       <thead class="bg-subtle text-label-sm text-secondary">
         <tr class="border-y border-default">
