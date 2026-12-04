@@ -15,7 +15,7 @@
 - Segredos e a senha de demonstração do site só existem na VM; nunca no Git nem no chat.
 - Só as portas 22 (só com chave), 80 e 443 ficam abertas na VM.
 - As imagens do site usam a tag `:site`, para não trocar as imagens do ambiente local.
-- A branch `feat/deploy-azure` só vai para a `main` depois de 09/12.
+- A branch `feat/deploy-azure` foi para a `main` em 04/12 (PR #87); o previsto era depois de 09/12.
 
 ## Atenção na revisão
 1. Visitante que envia um `X-Forwarded-For` falso: não pode escapar do limite de login (tarefa 1).

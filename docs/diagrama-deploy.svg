@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="'Inter Variable', Inter, 'Segoe UI', Arial, sans-serif" role="img" aria-label="O navegador acessa por HTTPS uma única máquina virtual na Azure, que roda o site, a API, o banco e o serviço que busca os dados da B3, do Banco Central e da CVM">
 <defs><marker id="a0b5c70" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0b5c70"/></marker><marker id="ab8470f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b8470f"/></marker><marker id="a566170" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#566170"/></marker></defs>
 <rect width="1920" height="1080" fill="#f5f7f9"/>
-<text x="64" y="104" font-size="50" font-weight="700" fill="#14181f" text-anchor="start">O Carteira B3 no ar: tudo em uma máquina gratuita na Azure</text>
+<text x="64" y="104" font-size="50" font-weight="700" fill="#14181f" text-anchor="start">Carteira B3 no ar: tudo em uma máquina gratuita na Azure</text>
 <text x="64" y="154" font-size="28" font-weight="600" fill="#0b5c70" text-anchor="start">carteira-b3-2026.chilecentral.cloudapp.azure.com</text>
 
 <rect x="470" y="210" width="1000" height="690" rx="22" fill="#ffffff" stroke="#d5dbe2" stroke-width="2.5"/>
