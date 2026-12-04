@@ -107,6 +107,19 @@ Rodar no PC, na raiz do repositório, com o Docker ligado (no Windows, no Git Ba
 5. **Enviar os arquivos da B3** para `~/carteira/data/raw/` com `scp`: `InstrumentsConsolidatedFile_AAAAMMDD.csv` e `COTAHIST_DDDMMAAAA.TXT` do mesmo pregão, `COTAHIST_A2025.ZIP` e `COTAHIST_A2026.ZIP` (endereços em `database/docs/fontes-poc.md`).
 6. **Carga inicial, uma vez só:** `ssh <endereço> carteira/docker/deploy/first-load.sh`. No fim, o site está no ar.
 
+## Histórico de cotações (D71)
+Leva as cotações de 2025 para trás, até 2016, cada ativo a partir do seu último desdobramento. Rodar no PC, depois da carga inicial, com os `COTAHIST_A2016.ZIP` a `COTAHIST_A2026.ZIP` numa pasta:
+
+1. **Catálogo do site:** `ssh <endereço> "docker exec carteira-b3-db psql -U carteira -d carteira_dev -AtF, -c 'SELECT ticker, isin FROM assets WHERE ticker IS NOT NULL AND isin IS NOT NULL'" > catalogo.csv`
+2. **Filtro:** `for f in COTAHIST_A*.ZIP; do unzip -p $f; done | node <repositório>/docker/deploy/split-free-history.mjs catalogo.csv > COTAHIST_HISTORICO.TXT`
+3. **Enviar e carregar:** `scp COTAHIST_HISTORICO.TXT <endereço>:carteira/data/raw/`. Depois, na VM, em `~/carteira`:
+   ```
+   docker compose run --rm -T --no-deps worker node dist/main.ingest-quotes.js --file /app/data/raw/COTAHIST_HISTORICO.TXT
+   docker compose run --rm -T --no-deps worker node dist/main.ingest-indexes.js --from 2016-01-01 --to 2024-12-31
+   ```
+
+Para desfazer: `DELETE FROM quotes WHERE quote_date < '2025-01-01'` e o mesmo em `index_values` (`reference_date`).
+
 ## Uso
 - **Senha da conta de demonstração:** `ssh <endereço> cat carteira/demo-password.txt`
 - **Publicar uma versão nova:** `docker/deploy/release.sh <endereço>`. Não publique durante a apresentação: uma aba já aberta só volta a navegar depois de recarregada.
