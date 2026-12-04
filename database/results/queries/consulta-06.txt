@@ -1,5 +1,5 @@
--- Consulta 6. Em quais compras de criptoativos o preço pago ficou acima ou abaixo do preço de referência do dia?
--- Usuário, carteira, exchange, data, cripto, quantidade, preço pago, preço de referência e diferença em %.
+-- Consulta 6. Quanto o preço pago em cada compra de criptoativo diferiu do preço de referência do dia? Usuário,
+-- carteira, exchange, data, cripto, quantidade, preço pago, preço de referência e diferença em %.
 SELECT u.name AS usuario, p.name AS carteira, br.name AS exchange, o.trade_date AS data_pregao, a.ticker,
        c.name AS criptoativo, o.quantity AS quantidade, o.unit_price AS preco_pago, cp.reference_price AS preco_referencia,
        round((o.unit_price / cp.reference_price - 1) * 100, 2) AS diferenca_pct

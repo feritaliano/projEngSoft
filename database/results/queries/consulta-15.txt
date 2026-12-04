@@ -7,7 +7,7 @@ JOIN income_distributions d ON d.id = r.income_distribution_id
 JOIN portfolios p ON p.id = r.portfolio_id
 JOIN users u ON u.id = p.user_id
 WHERE r.received_at BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'
-GROUP BY u.name, d.type
+GROUP BY u.id, u.name, d.type
 HAVING sum(r.gross_amount) >= 100
 ORDER BY total_liquido DESC;
 

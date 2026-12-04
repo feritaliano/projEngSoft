@@ -57,7 +57,7 @@ ORDER BY s1.name, s2.name, s3.name, a.ticker;
 
 -- Consulta 5. Quanto custava comprar e quanto pagava vender cada título do Tesouro Direto na data-base de
 -- 11/11/2026? Tipo do título, vencimento, se paga juros semestrais, taxas de compra e de venda (% ao ano) e
--- preços unitários (PU) de compra e de venda. Taxa e PU de compra vazios = título fora de venda no dia.
+-- preços unitários (PU) de compra e de venda.
 SELECT t.name AS tipo_titulo, b.maturity_date AS vencimento, t.semiannual_interest AS juros_semestrais,
        round(fp.buy_rate * 100, 2) AS taxa_compra_pct, round(fp.sell_rate * 100, 2) AS taxa_venda_pct,
        round(fp.buy_price, 2) AS pu_compra, round(fp.sell_price, 2) AS pu_venda
@@ -67,8 +67,8 @@ JOIN fixed_income_prices fp ON fp.asset_id = b.asset_id
 WHERE fp.base_date = DATE '2026-11-11'
 ORDER BY t.name, b.maturity_date;
 
--- Consulta 6. Em quais compras de criptoativos o preço pago ficou acima ou abaixo do preço de referência do dia?
--- Usuário, carteira, exchange, data, cripto, quantidade, preço pago, preço de referência e diferença em %.
+-- Consulta 6. Quanto o preço pago em cada compra de criptoativo diferiu do preço de referência do dia? Usuário,
+-- carteira, exchange, data, cripto, quantidade, preço pago, preço de referência e diferença em %.
 SELECT u.name AS usuario, p.name AS carteira, br.name AS exchange, o.trade_date AS data_pregao, a.ticker,
        c.name AS criptoativo, o.quantity AS quantidade, o.unit_price AS preco_pago, cp.reference_price AS preco_referencia,
        round((o.unit_price / cp.reference_price - 1) * 100, 2) AS diferenca_pct
@@ -82,11 +82,10 @@ JOIN crypto_prices cp ON cp.asset_id = o.asset_id AND cp.price_date = o.trade_da
 WHERE o.type = 'BUY'
 ORDER BY o.trade_date, u.name;
 
--- Consulta 7. Quais apurações mensais de IR foram quitadas por DARF, e quanto de imposto cada uma gerou pela regra
--- vigente no mês? A regra aplicável é a de maior início de vigência até o mês (RegraIR), não uma FK. Imposto =
--- (resultado − prejuízo compensado) × alíquota, zero se o mês é isento (vendas até o limite de isenção); IRRF de
--- 0,005% sobre as vendas, deduzido quando passa de R$ 1,00 (memoria-calculo.md, R13). Um DARF pode quitar mais de
--- uma apuração (Carla: 02 e 04/2026, R17).
+-- Consulta 7. Quais apurações mensais de IR entraram em um DARF, já pago ou ainda a pagar, e quanto de imposto cada
+-- uma gerou? Vale a regra de IR mais recente até o mês da apuração. Imposto = (resultado − prejuízo compensado) ×
+-- alíquota, zero se as vendas do mês ficaram até o limite de isenção; o IR retido na fonte (IRRF), de 0,005% sobre as
+-- vendas, é deduzido quando passa de R$ 1,00. Um DARF pode reunir mais de uma apuração.
 SELECT u.name AS usuario, ta.reference_month AS mes, c.code AS categoria, ta.total_sales AS vendas,
        ta.net_result AS resultado, ta.loss_offset AS prejuizo_compensado, round(tr.rate * 100, 2) AS aliquota_pct,
        x.imposto, x.irrf, x.imposto - x.irrf AS devido,
@@ -138,21 +137,21 @@ FROM portfolio_goals g
 JOIN portfolios p ON p.id = g.portfolio_id
 JOIN users u ON u.id = p.user_id
 WHERE g.target_month IS NOT NULL
-ORDER BY meses_restantes, u.name;
+ORDER BY meses_restantes, u.name, g.type;
 
 -- ============================================================ LEFT JOIN (11 a 13)
 
--- Consulta 11. Quantas carteiras cada usuário tem, e quantas operações cada carteira registra, incluindo o usuário
+-- Consulta 11. Quais carteiras cada usuário tem, e quantas operações cada carteira registra, incluindo o usuário
 -- sem carteira e as carteiras sem operação?
 SELECT u.name AS usuario, p.name AS carteira, count(o.id) AS operacoes, max(o.trade_date) AS ultima_operacao
 FROM users u
 LEFT JOIN portfolios p ON p.user_id = u.id
 LEFT JOIN operations o ON o.portfolio_id = p.id
-GROUP BY u.name, p.name
+GROUP BY u.id, u.name, p.id, p.name
 ORDER BY u.name, p.name;
 
--- Consulta 12. Para cada provento anunciado, quantas carteiras o receberam e quanto foi pago no total, incluindo os
--- proventos sem nenhum recebimento? Situação em 13/11/2026: "a pagar" se a data de pagamento é posterior.
+-- Consulta 12. Para cada provento anunciado, quantos recebimentos houve nas carteiras e quanto foi pago no total,
+-- incluindo os proventos sem nenhum recebimento? Situação em 13/11/2026: "a pagar" se a data de pagamento é posterior.
 SELECT a.ticker, d.type AS tipo_provento, d.record_date AS data_com, d.payment_date AS data_pagamento,
        d.amount_per_share AS valor_por_cota,
        CASE WHEN d.payment_date > DATE '2026-11-13' THEN 'a pagar' ELSE 'pago' END AS situacao,
@@ -180,9 +179,9 @@ ORDER BY w.added_at;
 -- ============================================================ Agregação (14 a 18)
 
 -- Consulta 14. Quanto custam as posições abertas da carteira "Longo prazo" da conta de demonstração? Para cada ativo
--- com quantidade > 0: quantidade, preço médio e custo (quantidade × preço médio); e o custo total da carteira, que
--- deve ser R$ 16.151,27. O preço médio é refeito em ordem de data e sequência (RN05 a RN09): a compra soma
--- quantidade × preço + custos ao custo, a venda tira quantidade × preço médio e não muda o preço médio.
+-- com quantidade > 0: quantidade, preço médio e custo (quantidade × preço médio); e o custo total da carteira. O
+-- preço médio é refeito em ordem de data e sequência: a compra soma quantidade × preço + custos ao custo, a venda
+-- tira quantidade × preço médio e não muda o preço médio.
 WITH RECURSIVE o AS (
   -- ::numeric sem escala: o termo recursivo da CTE precisa do mesmo tipo do termo inicial.
   SELECT op.asset_id, op.type, op.quantity::numeric AS q, op.unit_price::numeric AS p, op.fees::numeric AS f,
@@ -222,19 +221,19 @@ JOIN income_distributions d ON d.id = r.income_distribution_id
 JOIN portfolios p ON p.id = r.portfolio_id
 JOIN users u ON u.id = p.user_id
 WHERE r.received_at BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'
-GROUP BY u.name, d.type
+GROUP BY u.id, u.name, d.type
 HAVING sum(r.gross_amount) >= 100
 ORDER BY total_liquido DESC;
 
 -- Consulta 16. Qual a vacância de cada fundo imobiliário no informe trimestral? Média da vacância dos imóveis para
--- renda acabados, ponderada pela área (modelo-er.md, 2.2); só fundos com área declarada nesses imóveis.
+-- renda acabados, ponderada pela área; só fundos com área declarada nesses imóveis.
 SELECT i.name AS fundo, r.reference_date AS data_referencia, count(*) AS imoveis_renda_acabados,
        sum(pr.area) AS area_total, round(sum(pr.area * pr.vacancy_rate) / sum(pr.area) * 100, 2) AS vacancia_pct
 FROM fii_report_properties pr
 JOIN fii_quarterly_reports r ON r.id = pr.fii_quarterly_report_id
 JOIN issuers i ON i.id = r.issuer_id
 WHERE pr.property_class = 'RENT_FINISHED' AND pr.vacancy_rate IS NOT NULL
-GROUP BY i.name, r.reference_date
+GROUP BY i.id, i.name, r.reference_date
 HAVING sum(pr.area) > 0
 ORDER BY vacancia_pct DESC;
 
@@ -246,7 +245,7 @@ FROM tax_assessments ta
 JOIN users u ON u.id = ta.user_id
 JOIN tax_categories c ON c.id = ta.tax_category_id
 WHERE ta.reference_month BETWEEN DATE '2026-01-01' AND DATE '2026-12-01'
-GROUP BY u.name, c.name
+GROUP BY u.id, u.name, c.id, c.name
 HAVING sum(ta.net_result) > 0
 ORDER BY resultado_liquido DESC;
 
@@ -259,6 +258,6 @@ SELECT u.name AS usuario, p.name AS carteira, count(*) AS classes,
 FROM target_allocations ta
 JOIN portfolios p ON p.id = ta.portfolio_id
 JOIN users u ON u.id = p.user_id
-GROUP BY u.name, p.name
+GROUP BY u.id, u.name, p.id, p.name
 HAVING sum(ta.target_percent) = 1
 ORDER BY renda_variavel_pct DESC, u.name;

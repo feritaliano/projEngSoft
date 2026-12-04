@@ -6,7 +6,7 @@ FROM tax_assessments ta
 JOIN users u ON u.id = ta.user_id
 JOIN tax_categories c ON c.id = ta.tax_category_id
 WHERE ta.reference_month BETWEEN DATE '2026-01-01' AND DATE '2026-12-01'
-GROUP BY u.name, c.name
+GROUP BY u.id, u.name, c.id, c.name
 HAVING sum(ta.net_result) > 0
 ORDER BY resultado_liquido DESC;
 

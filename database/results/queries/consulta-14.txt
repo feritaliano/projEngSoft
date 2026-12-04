@@ -1,7 +1,7 @@
 -- Consulta 14. Quanto custam as posições abertas da carteira "Longo prazo" da conta de demonstração? Para cada ativo
--- com quantidade > 0: quantidade, preço médio e custo (quantidade × preço médio); e o custo total da carteira, que
--- deve ser R$ 16.151,27. O preço médio é refeito em ordem de data e sequência (RN05 a RN09): a compra soma
--- quantidade × preço + custos ao custo, a venda tira quantidade × preço médio e não muda o preço médio.
+-- com quantidade > 0: quantidade, preço médio e custo (quantidade × preço médio); e o custo total da carteira. O
+-- preço médio é refeito em ordem de data e sequência: a compra soma quantidade × preço + custos ao custo, a venda
+-- tira quantidade × preço médio e não muda o preço médio.
 WITH RECURSIVE o AS (
   -- ::numeric sem escala: o termo recursivo da CTE precisa do mesmo tipo do termo inicial.
   SELECT op.asset_id, op.type, op.quantity::numeric AS q, op.unit_price::numeric AS p, op.fees::numeric AS f,

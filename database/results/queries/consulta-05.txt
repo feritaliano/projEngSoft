@@ -1,6 +1,6 @@
 -- Consulta 5. Quanto custava comprar e quanto pagava vender cada título do Tesouro Direto na data-base de
 -- 11/11/2026? Tipo do título, vencimento, se paga juros semestrais, taxas de compra e de venda (% ao ano) e
--- preços unitários (PU) de compra e de venda. Taxa e PU de compra vazios = título fora de venda no dia.
+-- preços unitários (PU) de compra e de venda.
 SELECT t.name AS tipo_titulo, b.maturity_date AS vencimento, t.semiannual_interest AS juros_semestrais,
        round(fp.buy_rate * 100, 2) AS taxa_compra_pct, round(fp.sell_rate * 100, 2) AS taxa_venda_pct,
        round(fp.buy_price, 2) AS pu_compra, round(fp.sell_price, 2) AS pu_venda

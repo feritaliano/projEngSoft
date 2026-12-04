@@ -1,8 +1,7 @@
--- Consulta 7. Quais apurações mensais de IR foram quitadas por DARF, e quanto de imposto cada uma gerou pela regra
--- vigente no mês? A regra aplicável é a de maior início de vigência até o mês (RegraIR), não uma FK. Imposto =
--- (resultado − prejuízo compensado) × alíquota, zero se o mês é isento (vendas até o limite de isenção); IRRF de
--- 0,005% sobre as vendas, deduzido quando passa de R$ 1,00 (memoria-calculo.md, R13). Um DARF pode quitar mais de
--- uma apuração (Carla: 02 e 04/2026, R17).
+-- Consulta 7. Quais apurações mensais de IR entraram em um DARF, já pago ou ainda a pagar, e quanto de imposto cada
+-- uma gerou? Vale a regra de IR mais recente até o mês da apuração. Imposto = (resultado − prejuízo compensado) ×
+-- alíquota, zero se as vendas do mês ficaram até o limite de isenção; o IR retido na fonte (IRRF), de 0,005% sobre as
+-- vendas, é deduzido quando passa de R$ 1,00. Um DARF pode reunir mais de uma apuração.
 SELECT u.name AS usuario, ta.reference_month AS mes, c.code AS categoria, ta.total_sales AS vendas,
        ta.net_result AS resultado, ta.loss_offset AS prejuizo_compensado, round(tr.rate * 100, 2) AS aliquota_pct,
        x.imposto, x.irrf, x.imposto - x.irrf AS devido,

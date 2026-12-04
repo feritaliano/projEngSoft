@@ -69,6 +69,7 @@ O conteúdo de `.claude/agents/*.md` é o mesmo de `agentes/*.md`; ao alterar um
 - `npm run db:seed` carrega `database/sql/inserts.sql` (idempotente; também via `prisma db seed`): catálogo do S1 (setores, emissores, ativos das 6 classes, corretoras) e linhas de mercado da PF (D59), com o histórico de quotes e índices de 02/01/2025 a 12/11/2026 (BD-4). `database/tests/seed-check.sql` confere o resultado.
 - `npm run db:ddl` regenera `database/sql/ddl.sql` a partir do banco migrado.
 - `npm run db:results` regenera `database/results/` (P3): listagem de cada tabela de `public` (`tables/`) e resultado de cada consulta de `queries.sql` com enunciado e SQL (`queries/`). Os arquivos versionados vêm de um banco recém-migrado e semeado; o CI regera e confere o diff.
+- `npm run db:delivery` regenera `database/entrega/` (relatório em PDF e os dois `.sql` da Parte 2) a partir de um banco recém-semeado. Precisa do `pdftotext` e de um Chromium (`BROWSER`).
 - CHECK constraints e as extensões `citext` e `unaccent` ficam escritos à mão nas migrations; o Prisma não os expressa nem os remove.
 
 ## Testes e CI (D40)
@@ -101,7 +102,7 @@ database/
   tests/          constraints.sql, ops-constraints.sql, full-product-constraints.sql
   sql/            ddl.sql (gerado), inserts.sql (seed), queries.sql
   results/        resultados das consultas e listagens das tabelas
-  entrega/        relatório e .sql da Parte 2 de BD (P4, congelados em 24/11)
+  entrega/        relatório (PDF) e .sql da Parte 2 de BD (P4, gerados por npm run db:delivery)
 data/raw/         arquivos brutos das fontes externas (fora do Git)
 docker/           scripts de inicialização do PostgreSQL
 docs/             roteiro de demonstração do S1 (R1)
