@@ -7,7 +7,7 @@ SELECT u.name AS usuario, p.name AS carteira, count(*) AS classes,
 FROM target_allocations ta
 JOIN portfolios p ON p.id = ta.portfolio_id
 JOIN users u ON u.id = p.user_id
-GROUP BY u.name, p.name
+GROUP BY u.id, u.name, p.id, p.name
 HAVING sum(ta.target_percent) = 1
 ORDER BY renda_variavel_pct DESC, u.name;
 

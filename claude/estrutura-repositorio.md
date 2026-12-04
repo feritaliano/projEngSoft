@@ -60,11 +60,13 @@ carteira-b3/
 │   │   ├── mapeamento.md            [ok]
 │   │   ├── glossario.md             [ok] G1
 │   │   ├── memoria-calculo.md       [ok] P0; o P1 acrescenta a conferência do seed
+│   │   ├── logo-unifesp.png         [ok] capa do relatório da Parte 2
 │   │   ├── diagrama-er.svg, .png    [ok] conceitual do brModelo (D50)
 │   │   └── diagrama-logico.svg, .png [ok] lógico do brModelo (D50)
 │   ├── scripts/
 │   │   ├── export-ddl.mjs           [ok] npm run db:ddl
 │   │   ├── run-sql.mjs              [ok] npm run db:test
+│   │   ├── export-delivery.mjs      [ok] npm run db:delivery
 │   │   └── fii-segments.mjs         [ok] segmento dos FIIs do seed a partir do informe mensal da CVM (data/raw)
 │   ├── tests/
 │   │   ├── constraints.sql          [ok] 25 testes das restrições de public
@@ -75,8 +77,8 @@ carteira-b3/
 │   │   ├── inserts.sql              [P1] seed
 │   │   └── queries.sql              [P2] 18 consultas com enunciado
 │   ├── results/                     [P3] gerado por npm run db:results: tables/<tabela>.txt e queries/consulta-NN.txt
-│   └── entrega/                     [P4] entrega da Parte 2, congelada em 24/11 (não regerar): BD_Parte2_CarteiraB3.docx e .pdf,
-│                                    parte2-ddl-inserts.sql (ddl.sql + inserts.sql da data) e parte2-consultas.sql (queries.sql)
+│   └── entrega/                     [P4] entrega da Parte 2, gerada por npm run db:delivery: BD_Parte2_CarteiraB3.pdf,
+│                                    parte2-ddl-inserts.sql (DDL e INSERTs, com parte do seed) e parte2-consultas.sql
 ├── data/
 │   └── raw/                         arquivos brutos das fontes externas (bronze); só o .gitkeep vai para o Git
 ├── docker/

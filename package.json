@@ -10,6 +10,7 @@
     "db:reset": "prisma migrate reset",
     "db:ddl": "node database/scripts/export-ddl.mjs",
     "db:results": "node database/scripts/export-results.mjs",
+    "db:delivery": "node database/scripts/export-delivery.mjs",
     "db:seed": "node database/scripts/run-sql.mjs database/sql/inserts.sql",
     "db:test": "node database/scripts/run-sql.mjs database/tests/constraints.sql && node database/scripts/run-sql.mjs database/tests/ops-constraints.sql && node database/scripts/run-sql.mjs database/tests/full-product-constraints.sql",
     "db:generate": "prisma generate"

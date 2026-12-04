@@ -25,7 +25,7 @@
 - [x] **Agente de backend: K8** (C2, C3), 26–30/11. **Feito (PR #75, mesclado em 29/11).**
 ## 2. Agora (até 30/11)
 - [x] ~~Agente de banco: P4 (relatório da Parte 2)~~, gerado em 24/11 (`database/entrega/`).
-- [ ] **Você: enviar a Parte 2 até 30/11** (prazo da disciplina: 07/12): `BD_Parte2_CarteiraB3.pdf` e os dois `.sql` de `database/entrega/`.
+- [ ] **Você: enviar a Parte 2 até 07/12** (regerada em 04/12): `BD_Parte2_CarteiraB3.pdf` e os dois `.sql` de `database/entrega/`.
 - [ ] **Agente de frontend e de backend: D63**, a ordem das classes no Detalhe pelo patrimônio. O backend ordena; o frontend agrupa na ordem recebida.
 - [ ] **Você: PL1**, o calendário de entregas de ES (vencido em 19/11), e **PL2**, o retorno da Parte 1 de BD (se não chegar até 26/11, o P4 segue com uma nota).
 
@@ -35,7 +35,7 @@
 - [x] **Agente de frontend: R1-b** (25–26/11): estados mobile com teste, projeto Playwright em 390 px com axe, checagem a 320 px (A-2, A-4). **Feito (PRs #76 e #78, mesclados em 29/11, com atraso).**
 - [x] **Agente de frontend: W5** (27/11–02/12): Lista e Detalhe com valor de mercado, alocação, evolução e rentabilidade (ngx-echarts). **Feito (PR #80, mesclado em 29/11).**
 - [x] **Agente de frontend: W6** (30/11–03/12): página do ativo só com C2 e C3. **Feito (PR #82, mesclado em 30/11).**
-- [ ] **Agente de banco: P4 (relatório da Parte 2)**, 28/11–30/11, depois do DADOS. **Enviar a Parte 2 até 30/11** (prazo da disciplina: 07/12).
+- [x] **Agente de banco: P4 (relatório da Parte 2)**, depois do DADOS. **Regerado em 04/12.**
 - [ ] **Agente de UX/UI: U7c** (até 05/12): handoff e tokens alinhados ao que foi entregue (A-5).
 - [ ] **Você: PL1**, o calendário de entregas de ES (vencido em 19/11), e **PL2**, o retorno da Parte 1 de BD (se não chegar até 26/11, o P4 segue com uma nota).
 

@@ -1,10 +1,10 @@
--- Consulta 11. Quantas carteiras cada usuário tem, e quantas operações cada carteira registra, incluindo o usuário
+-- Consulta 11. Quais carteiras cada usuário tem, e quantas operações cada carteira registra, incluindo o usuário
 -- sem carteira e as carteiras sem operação?
 SELECT u.name AS usuario, p.name AS carteira, count(o.id) AS operacoes, max(o.trade_date) AS ultima_operacao
 FROM users u
 LEFT JOIN portfolios p ON p.user_id = u.id
 LEFT JOIN operations o ON o.portfolio_id = p.id
-GROUP BY u.name, p.name
+GROUP BY u.id, u.name, p.id, p.name
 ORDER BY u.name, p.name;
 
         usuario        |      carteira      | operacoes | ultima_operacao 
