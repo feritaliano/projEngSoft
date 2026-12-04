@@ -1,0 +1,16 @@
+# SITE_ADDRESS é o domínio público: com ele, o Caddy obtém e renova o certificado HTTPS sozinho.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		# O navegador confere se há versão nova a cada visita; sem isso, abriria o site antigo depois de uma atualização.
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

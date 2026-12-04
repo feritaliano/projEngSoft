@@ -1,0 +1,35 @@
+# Deploy público (D70): soma-se ao docker-compose.yml na VM. Passo a passo em claude/deploy-azure.md.
+# As imagens :site são compiladas no PC e enviadas por docker/deploy/release.sh; a VM não compila nada.
+services:
+  # Só o Caddy recebe conexões de fora.
+  postgres:
+    ports: !reset []
+
+  migrate:
+    image: carteira-b3-migrate:site
+
+  api:
+    image: carteira-b3-backend:site
+    ports: !reset []
+
+  worker:
+    image: carteira-b3-backend:site
+
+  web:
+    profiles: [app]
+    image: carteira-b3-web:site
+    container_name: carteira-b3-web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
