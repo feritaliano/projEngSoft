@@ -86,7 +86,7 @@ const PORTFOLIO_NOT_FOUND =
 const OPERATION_NOT_FOUND =
   'Portfolio or operation not found, or they belong to another user (RN02).';
 const INVALID_BODY =
-  'Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND. type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE.';
+  'Invalid body: errors[] names each field and why (D56). assetId, brokerId: REQUIRED, INVALID_FORMAT, NOT_FOUND; assetId: TOO_LARGE { max } (an asset above the limit of the account, when saving). type: REQUIRED, INVALID_VALUE. tradeDate: REQUIRED, INVALID_FORMAT, FUTURE_DATE { today }. quantity: REQUIRED, NOT_POSITIVE, NOT_INTEGER (stock, FII, ETF, BDR), INVALID_STEP { step } (fixed income), TOO_MANY_DECIMALS { maxDecimals } (crypto), TOO_LARGE { maxIntegerDigits }. unitPrice: REQUIRED, NOT_POSITIVE, TOO_MANY_DECIMALS, TOO_LARGE. fees: REQUIRED, NEGATIVE, TOO_MANY_DECIMALS, TOO_LARGE.';
 
 const INVALID_BODY_EXAMPLE = badRequestExample(
   `/${API_PREFIX}/portfolios/3f1c2b9e-8d4a-4c6f-9b1e-2a7d5c8e0f13/operations`,

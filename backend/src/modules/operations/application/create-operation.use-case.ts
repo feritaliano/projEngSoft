@@ -4,6 +4,7 @@ import { PortfolioNotFoundError } from '../../portfolios/domain/portfolio';
 import { OperationInput } from '../domain/operation';
 import { OperationStore } from '../domain/operation-store';
 import { createPlan, evaluateChange } from '../domain/timeline-change';
+import { ensureAssetLimit } from './asset-limit';
 import {
   OperationDetails,
   OperationView,
@@ -47,7 +48,9 @@ export class CreateOperation {
             throw evaluation.violation;
           }
         }
-        return tx.insert(owned, draft);
+        const created = await tx.insert(owned, draft);
+        await ensureAssetLimit(tx, owned, draft.assetId);
+        return created;
       }),
       this.details,
     );

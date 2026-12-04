@@ -8,6 +8,7 @@ import {
 } from '../domain/operation';
 import { OperationStore } from '../domain/operation-store';
 import { editPlan, evaluateChange } from '../domain/timeline-change';
+import { ensureAssetLimit } from './asset-limit';
 import {
   OperationDetails,
   OperationView,
@@ -85,7 +86,11 @@ export class UpdateOperation {
               throw evaluation.violation;
             }
           }
-          return tx.update(id, draft);
+          const updated = await tx.update(id, draft);
+          if (draft.assetId !== locked.assetId) {
+            await ensureAssetLimit(tx, owned, draft.assetId);
+          }
+          return updated;
         }),
         this.details,
       );

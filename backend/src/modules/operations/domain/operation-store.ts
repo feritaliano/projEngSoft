@@ -39,6 +39,8 @@ export interface OperationWrites extends OperationReads {
     portfolioId: PortfolioId,
     assetIds: readonly string[],
   ): Promise<void>;
+  /** Assets with operations, counted per portfolio, in all the portfolios of the owner of this one (D72). */
+  countUserAssets(portfolioId: PortfolioId): Promise<number>;
   /** The database gives the sequence, greater than every stored one (RN09: last of its date). */
   insert(
     portfolioId: PortfolioId,

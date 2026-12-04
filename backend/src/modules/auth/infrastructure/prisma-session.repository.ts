@@ -14,6 +14,10 @@ export class PrismaSessionRepository extends SessionRepository {
   }
 
   async create(session: NewSession): Promise<void> {
+    // Each login clears the user's expired sessions: nothing else deletes them.
+    await this.prisma.userSession.deleteMany({
+      where: { userId: session.userId, expiresAt: { lt: new Date() } },
+    });
     await this.prisma.userSession.create({ data: session });
   }
 

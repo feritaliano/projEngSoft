@@ -88,6 +88,8 @@ describe('PersonName (RN01)', () => {
     ['', 'REQUIRED'],
     ['   ', 'REQUIRED'],
     ['x'.repeat(151), 'TOO_LONG'],
+    // PostgreSQL rejects NUL in text: it would be a 500.
+    ['Ana\u0000', 'INVALID_VALUE'],
   ])('rejects %j with %s (D56)', (value, code) => {
     expect(() => PersonName.of(value)).toThrow(
       expect.objectContaining({ field: 'name', code }) as Error,

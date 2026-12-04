@@ -87,6 +87,8 @@ export const OPERATION_TEXTS = {
   assetId: {
     REQUIRED: 'Escolha um ativo da lista.',
     NOT_FOUND: 'Este ativo não está no catálogo. Escolha um da lista.',
+    TOO_LARGE:
+      'Sua conta chegou ao limite de {max} ativos. Para usar outro, exclua todas as operações de um deles.',
   },
   brokerId: {
     REQUIRED: 'Escolha a corretora.',
