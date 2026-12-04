@@ -549,10 +549,10 @@ interface Detail {
                         <caption class="sr-only">
                           Posições encerradas
                         </caption>
-                        <!-- Columns of the sales (D69b), titles centered (D66c), no ⓘ. -->
+                        <!-- Columns of the sales (D69b), aligned as in the open ones (D66c), no ⓘ. -->
                         <thead class="bg-subtle text-label-sm text-secondary">
                           <tr class="border-y border-default">
-                            <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-center">
+                            <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-left">
                               Ativo
                             </th>
                             @for (column of closedColumns; track column) {
@@ -567,7 +567,7 @@ interface Detail {
                             <tr class="border-t border-default text-numeric-md text-primary">
                               <th
                                 scope="row"
-                                class="sticky left-0 bg-surface px-5 py-3 text-center font-normal *:justify-center"
+                                class="sticky left-0 bg-surface px-5 py-3 text-left font-normal"
                               >
                                 <ng-container
                                   [ngTemplateOutlet]="asset"
@@ -616,11 +616,11 @@ interface Detail {
       </div>
     }
 
-    <!-- Titles and cells centered, each value under its title (D66c); the Ativo cell centers its block. -->
+    <!-- Titles and cells centered, each value under its title, except the Ativo column, on the left (D66c). -->
     <ng-template #columns>
       <thead class="bg-subtle text-label-sm text-secondary">
         <tr class="border-y border-default">
-          <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-center">Ativo</th>
+          <th scope="col" class="sticky left-0 bg-subtle px-5 py-3 text-left">Ativo</th>
           <th scope="col" class="px-3 py-3 text-center">Quantidade</th>
           <th scope="col" class="px-3 py-3 text-center">Preço médio</th>
           <th scope="col" class="px-3 py-3 text-center">Custo total</th>
@@ -638,10 +638,7 @@ interface Detail {
       <!-- Top borders only: the table collapses them, and the last row meets the border of the card. -->
       <tr class="border-t border-default text-numeric-md text-primary">
         <!-- Handoff U5, 768–1023 px: the table scrolls inside the card with the Ativo column fixed. -->
-        <th
-          scope="row"
-          class="sticky left-0 bg-surface px-5 py-3 text-center font-normal *:justify-center"
-        >
+        <th scope="row" class="sticky left-0 bg-surface px-5 py-3 text-left font-normal">
           <ng-container
             [ngTemplateOutlet]="asset"
             [ngTemplateOutletContext]="{ $implicit: position }"
