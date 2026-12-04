@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [ -f demo-password.txt ]; then
-  echo "A carga inicial já foi feita." >&2
+  echo "A carga inicial já foi feita. Para subir o site: docker compose up -d" >&2
   exit 1
 fi
 
@@ -18,16 +18,19 @@ ingest() { docker compose run --rm -T --no-deps worker node "dist/main.ingest-$1
 
 docker compose up -d --wait postgres
 docker compose run --rm -T migrate </dev/null
-psql < database/sql/inserts.sql
 
-# As senhas do seed estão no repositório público: a conta de demonstração ganha outra e as demais ficam sem acesso.
+# As senhas do seed estão no repositório público: a conta de demonstração ganha outra e as demais ficam sem acesso,
+# na mesma transação do seed. A última linha falha, e desfaz tudo, se sobrar conta com a senha do seed.
 demo_password="carteira-$(openssl rand -hex 5)"
 demo_hash=$(hash "$demo_password")
 locked_hash=$(hash "$(openssl rand -hex 32)")
-psql -v demo="$demo_hash" -v locked="$locked_hash" <<'SQL'
+# O COMMIT do inserts.sql sai, para a transação dele só terminar depois da troca.
+sed '/^COMMIT;$/d' database/sql/inserts.sql - <<'SQL' | psql -v demo="$demo_hash" -v locked="$locked_hash"
 UPDATE users
 SET password_hash = CASE WHEN email = 'demo@carteirab3.dev' THEN :'demo' ELSE :'locked' END
 WHERE id::text LIKE '00000000-0000-0000-0000-0000000010__';
+SELECT 1 / (count(*) = 0)::int AS seed_passwords_replaced FROM users WHERE password_hash NOT IN (:'demo', :'locked');
+END;
 SQL
 
 # O catálogo vem antes das cotações: um pregão já carregado não é lido de novo para os ativos novos.

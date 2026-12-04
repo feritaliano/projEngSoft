@@ -14,4 +14,4 @@ tar cz docker-compose.yml docker-compose.deploy.yml docker/postgres docker/deplo
 docker save carteira-b3-migrate:site carteira-b3-backend:site carteira-b3-web:site | gzip | ssh "$host" 'docker load'
 
 # Antes da carga inicial (first-load.sh) o site não sobe: as senhas do seed são públicas.
-ssh "$host" 'cd ~/carteira && if [ -f demo-password.txt ]; then docker compose up -d --no-build && docker image prune -f; fi'
+ssh "$host" 'cd ~/carteira && if [ -f demo-password.txt ]; then docker compose up -d --no-build && docker image prune -f; else echo "Imagens enviadas. O site só sobe depois do first-load.sh."; fi'

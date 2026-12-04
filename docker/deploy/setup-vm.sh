@@ -40,4 +40,5 @@ JWT_ACCESS_SECRET=$(openssl rand -hex 48)
 AUTH_RATE_LIMIT_MAX=20
 ENV
 fi
+sed -i "s|^SITE_ADDRESS=.*|SITE_ADDRESS=$site|; s|^CORS_ORIGIN=.*|CORS_ORIGIN=https://$site|" .env
 echo "VM pronta."

@@ -11,6 +11,9 @@ services:
   api:
     image: carteira-b3-backend:site
     ports: !reset []
+    # A VM é lenta para subir a API; sem folga, o web desistiria de esperar.
+    healthcheck:
+      start_period: 120s
 
   worker:
     image: carteira-b3-backend:site

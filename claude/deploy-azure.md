@@ -70,6 +70,7 @@ Com o site no ar, os picos somam menos de 600 MB, sem contar o Caddy e o Linux. 
 |---|---|
 | A conta de estudante só libera algumas regiões, que variam por conta | Conferir a lista antes de criar a VM; qualquer região liberada com a B2ats v2 ou a B1s serve |
 | A B3 recusar downloads vindos do servidor | Testar no primeiro dia; se recusar, baixar no PC e carregar com `ingest:quotes --file` |
+| O Let's Encrypt recusar o certificado: o limite semanal do domínio da Azure é dividido com outros clientes | Subir o site até 05/12 para descobrir cedo; se recusar, usar um endereço grátis do DuckDNS, que tem limite próprio |
 | A memória não bastar na VM | Passar para a B2s (4 GB) só até a apresentação, com o crédito |
 | Alguma etapa não funcionar a tempo | Decidir na noite de 07/12: sem o roteiro completo passando no endereço público, apresentar no ambiente local |
 
@@ -104,6 +105,6 @@ Rodar no PC, na raiz do repositório, com o Docker ligado (no Windows, no Git Ba
 
 ## Uso
 - **Senha da conta de demonstração:** `ssh <endereço> cat carteira/demo-password.txt`
-- **Publicar uma versão nova:** `docker/deploy/release.sh <endereço>`
+- **Publicar uma versão nova:** `docker/deploy/release.sh <endereço>`. Não publique durante a apresentação: uma aba já aberta só volta a navegar depois de recarregada.
 - **Ver se está tudo de pé:** `ssh <endereço> 'cd carteira && docker compose ps'`
 - **Apagar tudo na Azure:** no Cloud Shell, `az group delete -n carteira-b3`. Apaga também o banco do site.
