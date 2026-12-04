@@ -39,7 +39,7 @@
 }
 
 /*
- * Dark mode: data-theme on <html>, set by index.html and ThemeService (D65). angular.json turns off the critical CSS
+ * Dark mode: data-theme on <html>, set by theme.js and ThemeService (D65). angular.json turns off the critical CSS
  * inlining: it matches the rules against index.html, which has no data-theme, and would leave this block out (light
  * flash before the stylesheet loads).
  */

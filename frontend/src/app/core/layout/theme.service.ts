@@ -2,7 +2,7 @@ import { DOCUMENT, DestroyRef, Injectable, inject, signal } from '@angular/core'
 
 export type Theme = 'light' | 'dark';
 
-/** localStorage key, also read by the inline script of index.html before the first paint. */
+/** localStorage key, also read by public/theme.js before the first paint. */
 const STORAGE_KEY = 'theme';
 
 function storedTheme(): Theme | null {
@@ -15,7 +15,7 @@ function storedTheme(): Theme | null {
 }
 
 /**
- * Light or dark theme (D65): the data-theme attribute of <html>, first set by the inline script of index.html (stored
+ * Light or dark theme (D65): the data-theme attribute of <html>, first set by public/theme.js (stored
  * choice, else the system); if the script did not run, the service applies the same rule. Without a stored choice it
  * follows the system; the header button stores one.
  */

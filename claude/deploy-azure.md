@@ -7,7 +7,7 @@
 ## Objetivo
 Ter o sistema num endereço público com HTTPS, sem custo, para apresentar em 09/12 e continuar usando depois.
 
-**Fica de fora:** domínio próprio, deploy automático pelo CI, backup automático e qualquer função nova.
+**Fica de fora:** domínio próprio, deploy automático pelo CI e qualquer função nova.
 
 **Não pode acontecer:** o deploy atrasar ou quebrar a apresentação. A demonstração local continua pronta como plano B.
 
@@ -33,7 +33,7 @@ Tudo roda numa VM Linux. Da internet só se chega ao Caddy e ao SSH, que aceita 
 | `docker/caddy/Caddyfile`, `frontend/Dockerfile` e `frontend/Dockerfile.dockerignore` (novos) | Compilam o site e o servem com o Caddy |
 | `frontend/angular.json` e `environment.deploy.ts` | Configuração `deploy`, em que o site chama a API no mesmo endereço; desenvolvimento e CI não mudam |
 | Adapter HTTP da API | Lê o IP do visitante informado pelo Caddy; sem isso, todos dividem um único limite de login |
-| `docker/deploy/` (novo) | Scripts que criam e preparam a VM, publicam versões e fazem a carga inicial |
+| `docker/deploy/` (novo) | Scripts que criam e preparam a VM, publicam versões, fazem a carga inicial, o backup e o usuário do banco da API (D72) |
 
 Não há mudança no schema nem nas regras de negócio.
 
@@ -126,4 +126,14 @@ Para desfazer: `DELETE FROM quotes WHERE quote_date < '2025-01-01'` e o mesmo em
 - **Senha da conta de demonstração:** `ssh <endereço> cat carteira/demo-password.txt`
 - **Publicar uma versão nova:** `docker/deploy/release.sh <endereço>`. Não publique durante a apresentação: uma aba já aberta só volta a navegar depois de recarregada.
 - **Ver se está tudo de pé:** `ssh <endereço> 'cd carteira && docker compose ps'`
+- **Backup (D72):** a VM guarda em `~/carteira/backups/` uma cópia do banco por dia da semana, as últimas 7. Elas somem junto com a VM: traga uma para o PC de vez em quando com `scp '<endereço>:carteira/backups/*.dump' .`. Para conferir: `ssh <endereço> 'ls -l carteira/backups; journalctl -t carteira-backup'` (o log só tem linhas quando algo falha).
+- **Restaurar um backup,** na VM, em `~/carteira`. O banco atual não é apagado, só muda de nome:
+  ```
+  docker compose stop api worker
+  docker compose exec -T postgres psql -U carteira -d postgres -c 'ALTER DATABASE carteira_dev RENAME TO carteira_antes'
+  docker compose exec -T postgres createdb -U carteira carteira_dev
+  docker compose exec -T postgres pg_restore -U carteira -d carteira_dev --exit-on-error < backups/<arquivo>.dump
+  docker/deploy/app-role.sh && docker compose up -d --no-build
+  ```
+  Numa VM nova, faça antes a instalação inteira, até o `first-load.sh`; a senha de demonstração volta a ser a do backup.
 - **Apagar tudo na Azure:** no Cloud Shell, `az group delete -n carteira-b3`. Apaga também o banco do site.

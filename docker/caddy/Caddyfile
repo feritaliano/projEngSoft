@@ -10,6 +10,13 @@
 		root * /srv
 		# O navegador confere se há versão nova a cada visita; sem isso, abriria o site antigo depois de uma atualização.
 		header Cache-Control no-cache
+		# A API manda os seus (helmet). style-src: o Angular e os gráficos criam estilos na página.
+		header {
+			Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+		}
 		try_files {path} /index.html
 		file_server
 	}

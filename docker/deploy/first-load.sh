@@ -16,7 +16,7 @@ hash() {
 }
 ingest() { docker compose run --rm -T --no-deps worker node "dist/main.ingest-$1.js" "${@:2}" </dev/null; }
 
-docker compose up -d --wait postgres
+docker/deploy/app-role.sh
 docker compose run --rm -T migrate </dev/null
 
 # As senhas do seed estão no repositório público: a conta de demonstração ganha outra e as demais ficam sem acesso,
