@@ -64,6 +64,8 @@ export class ApiFastifyAdapter extends FastifyAdapter {
   constructor() {
     const security: { hook?: SecurityRequestHook } = {};
     super({
+      // Behind the proxy of the deploy (Caddy, D70) request.ip is the visitor; from any other address the header is ignored.
+      trustProxy: 'uniquelocal',
       return503OnClosing: false,
       frameworkErrors: (
         error: FastifyError,
