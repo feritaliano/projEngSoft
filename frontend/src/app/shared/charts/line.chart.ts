@@ -34,7 +34,8 @@ const MONEY_AXIS = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
   notation: 'compact',
-  maximumFractionDigits: 0,
+  // Whole reais repeated the label of close ticks ("R$ 9" six times on MXRF11).
+  maximumSignificantDigits: 4,
 });
 const PERCENT_AXIS = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 

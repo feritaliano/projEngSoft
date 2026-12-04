@@ -95,6 +95,18 @@ describe('ChartFigure (handoff, "Gráficos e alternativa acessível")', () => {
     expect(element.querySelector('[role="region"]')).toBeNull();
   });
 
+  it('without points, says when the chart starts instead of an empty drawing and an empty table', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.table!.rows = [];
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(text(element)).toContain('O gráfico aparece a partir do próximo fechamento da B3.');
+    expect(text(element)).toContain('Fonte: B3');
+    expect(element.querySelector('[role="img"]')).toBeNull();
+    expect(element.querySelector('button')).toBeNull();
+  });
+
   it('a chunk of ECharts that fails to load becomes a message; a network failure is not reported (U7a)', async () => {
     const handleError = vi.fn();
     TestBed.overrideProvider(ECHARTS_LOADER, {

@@ -72,6 +72,9 @@ describe('lineChart (the only place the API strings become number, FE-1)', () =>
 
   it('formats the y axis in pt-BR: compact money or percentage', () => {
     expect(axisLabel('money', 18000).replaceAll(NBSP, ' ')).toBe('R$ 18 mil');
+    // Close ticks stay different: a cheap asset (MXRF11) and a portfolio of R$ 1.000.
+    expect(axisLabel('money', 8.75).replaceAll(NBSP, ' ')).toBe('R$ 8,75');
+    expect(axisLabel('money', 1200).replaceAll(NBSP, ' ')).toBe('R$ 1,2 mil');
     expect(axisLabel('percent', 12.5)).toBe('12,5%');
   });
 

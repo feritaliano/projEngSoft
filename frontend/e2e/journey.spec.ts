@@ -1,5 +1,7 @@
 import { Page, expect, test } from '@playwright/test';
 import {
+  date,
+  equityBlock,
   equityExplainer,
   expectExplainers,
   expectNoExplainers,
@@ -13,6 +15,8 @@ import {
   openLongoPrazo,
   positionRow,
   signIn,
+  signedMoney,
+  signedPercent,
   summary,
   tabs,
 } from './support';
@@ -90,6 +94,8 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await launch(page, 'Lançar venda', 'Venda de 50 PETR4');
 
   // The Detail shows the values the preview showed: 150 at PM 32,05, cost 150 × 32,05 = 4.807,50.
+  const totalsResponse = api(page, /\/summary$/);
+  const performanceResponse = api(page, /\/performance$/);
   await page.getByRole('link', { name: 'Ver carteira' }).click();
   await expect(page.getByText('3 operações · 1 ativo')).toBeVisible();
   await expect(kpi(page, 'Valor investido')).toHaveText('R$ 4.807,50');
@@ -99,6 +105,35 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
   await expectExplainers(petr4, 'Variação sobre o PM', '% da carteira');
   await expectNoExplainers(petr4, 'Preço médio (PM)', 'Custo total'); // D66b
   await expect(explainers(petr4)).toHaveCount(2); // Variação sobre o PM, % da carteira
+
+  // S1+ (D64): the operations of the user become market numbers: equity, profit, return, allocation and the two charts.
+  const totals = await json(totalsResponse);
+  const { total } = await json(performanceResponse);
+  const equity = money(totals.equity.value);
+  await expect(kpi(page, 'Patrimônio total')).toHaveText(equity);
+  await expect(kpi(page, 'Lucro total')).toHaveText(signedMoney(totals.totalProfit.value));
+  await expect(kpi(page, 'Rentabilidade total')).toHaveText(signedPercent(total.value.value));
+  await expect(page.getByRole('img', { name: /^Rentabilidade acumulada de/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Patrimônio e valor aplicado de/ })).toBeVisible();
+  await equityBlock(page).getByRole('button', { name: 'Ver tabela de dados' }).click();
+  await expect(equityBlock(page).getByRole('row').last()).toContainText(equity);
+  const allocation = page.locator('app-market-block').filter({
+    has: page.getByRole('group', { name: 'Agrupar alocação' }),
+  });
+  await expect(allocation.getByRole('listitem')).toHaveText(/Ações\s*100,0%/);
+  await allocation.getByRole('button', { name: 'Por setor' }).click();
+  await expect(allocation.getByRole('listitem')).toHaveText(
+    /Exploração, Refino e Distribuição\s*100,0%/,
+  );
+
+  // The position opens the page of PETR4, whose last close explains the equity: 150 × close.
+  const quotesResponse = api(page, /\/assets\/PETR4\/quotes$/);
+  await petr4.getByRole('link', { name: 'PETR4', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'PETR4', level: 1 })).toBeVisible();
+  const { lastClose } = await json(quotesResponse);
+  await expect(page.getByText(`Fechamento de ${date(lastClose.date)} · B3`)).toBeVisible();
+  expect(money((150 * Number(lastClose.value)).toFixed(2))).toBe(equity);
+  await page.goBack();
 
   // Edit the second buy to 36,00 (RN09): PM (3.005,00 + 3.605,00) / 200 = 33,05;
   // profit 2.000,00 − 5,00 − 1.652,50 = 342,50; cost 150 × 33,05 = 4.957,50.
@@ -150,7 +185,9 @@ test('a new user registers, trades PETR4, edits and deletes an operation, closes
 
   const closedState = async () => {
     await expect(page.getByText('3 operações · nenhuma posição aberta')).toBeVisible();
+    await expect(kpi(page, 'Patrimônio total')).toHaveText('R$ 0,00');
     await expect(kpi(page, 'Valor investido')).toHaveText('R$ 0,00');
+    await expect(kpi(page, 'Lucro total')).toHaveText('+ R$ 1.085,00');
     await expect(kpi(page, 'Lucro realizado')).toHaveText('+ R$ 1.085,00');
     await expect(
       page.getByRole('table', { name: 'Posições abertas, agrupadas por classe' }),

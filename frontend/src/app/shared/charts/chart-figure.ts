@@ -109,7 +109,12 @@ class ChartLoad {
         </li>
       }
     </ul>
-    @if (chart.failed()) {
+    @if (empty()) {
+      <!-- Microcopy, section 12: every operation is after the last close. -->
+      <p class="text-body-sm text-secondary">
+        O gráfico aparece a partir do próximo fechamento da B3.
+      </p>
+    } @else if (chart.failed()) {
       <!-- Microcopy, section 12: the text says where the same numbers are. -->
       <p role="alert" class="text-body-sm text-secondary">
         Não conseguimos desenhar o gráfico.
@@ -132,7 +137,7 @@ class ChartLoad {
       </div>
     }
     <ng-content />
-    @if (table(); as data) {
+    @if (!empty() && table(); as data) {
       <button
         type="button"
         class="min-h-11 self-start rounded-sm text-label-md text-link hover:underline md:min-h-6"
@@ -198,6 +203,7 @@ export class ChartFigure {
   readonly legend = input.required<LegendItem[]>();
   /** The points in a table behind "Ver tabela de dados"; null when the page has its own table (13.6, C3). */
   readonly table = input.required<DataTable | null>();
+  protected readonly empty = computed(() => this.table()?.rows.length === 0);
   /** Without a data table, where the page has the same numbers, said when the chart does not draw (section 12). */
   readonly alternative = input('');
 
