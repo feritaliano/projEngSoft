@@ -66,12 +66,27 @@ describe('lineChart (the only place the API strings become number, FE-1)', () =>
     expect(option.xAxis.axisLabel.interval).toBe(showLabel);
   });
 
+  it('marks the point of a series with a single value, which draws no line', () => {
+    const symbols = (values: (string | null)[]) =>
+      (
+        lineChart({ ...DATA, series: [{ ...DATA.series[0], values }] }, STYLE) as {
+          series: { showSymbol: boolean }[];
+        }
+      ).series[0].showSymbol;
+    expect(symbols(['1'])).toBe(true);
+    expect(symbols(['1', null])).toBe(true);
+    expect(symbols(['1', '2'])).toBe(false);
+  });
+
   it('has no toolbox: no image or data export (D59b)', () => {
     expect(lineChart(DATA, STYLE)).not.toHaveProperty('toolbox');
   });
 
   it('formats the y axis in pt-BR: compact money or percentage', () => {
     expect(axisLabel('money', 18000).replaceAll(NBSP, ' ')).toBe('R$ 18 mil');
+    // Close ticks stay different: a cheap asset (MXRF11) and a portfolio of R$ 1.000.
+    expect(axisLabel('money', 8.75).replaceAll(NBSP, ' ')).toBe('R$ 8,75');
+    expect(axisLabel('money', 1200).replaceAll(NBSP, ' ')).toBe('R$ 1,2 mil');
     expect(axisLabel('percent', 12.5)).toBe('12,5%');
   });
 

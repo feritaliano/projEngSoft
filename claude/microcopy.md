@@ -210,6 +210,7 @@ Quando cada estado aparece: `claude/handoff-ux.md`, "Carregando e erro por tela"
 | Gráfico que não desenha, com botão "Ver tabela de dados" (Detalhe e Cotação, W6) | — | — | Não conseguimos desenhar o gráfico. Os mesmos dados estão em “Ver tabela de dados”. |
 | Gráfico que não desenha, sem botão de tabela (Rentabilidade acumulada da página do ativo, W6) | — | — | Não conseguimos desenhar o gráfico. Os mesmos números estão na tabela “Rentabilidade por período”, abaixo. |
 | Ativo sem nenhum fechamento (`unavailableReason` = `NO_QUOTE`), na Cotação e na Rentabilidade da página do ativo (W6) | — | — | Ainda não há fechamento da B3 deste ativo no sistema. |
+| Gráfico sem nenhum ponto (Detalhe): todas as operações são posteriores ao último fechamento (FECHO) | — | — | O gráfico aparece a partir do próximo fechamento da B3. |
 
 Nos blocos do S1+, o erro fica dentro do cartão do bloco (título do bloco visível), com o mesmo botão **Tentar de novo**, que refaz só a chamada daquele bloco (`claude/handoff-ux.md`, "Estados do S1+").
 

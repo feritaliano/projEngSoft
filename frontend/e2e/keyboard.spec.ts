@@ -1,11 +1,13 @@
 import { Locator, Page, expect, test } from '@playwright/test';
 import {
   DEMO,
+  equityBlock,
   expectExplainers,
   expectNoExplainers,
   explainers,
   kpi,
   positionRow,
+  signIn,
   summary,
   tabs,
 } from './support';
@@ -164,3 +166,63 @@ test('the main flow works with the keyboard only, with visible focus and the foc
   ).toBeVisible();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeFocused();
 });
+
+// S1+ (D64): the List, the Detail and the asset page with market numbers, in light, dark and on a phone (390 px). It
+// only reads, so "Longo prazo" stays as the other files check it. Each target comes after the previous one in the page.
+for (const { name, colorScheme, width } of [
+  { name: 'light', colorScheme: 'light', width: 1280 },
+  { name: 'dark', colorScheme: 'dark', width: 1280 },
+  { name: '390 px', colorScheme: 'light', width: 390 },
+] as const) {
+  test(`the market numbers, the charts and the asset page work with the keyboard only (${name})`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 844 });
+    const panel = page.getByRole('dialog', { name: 'Como foi calculado' });
+    const explain = async (trigger: Locator) => {
+      await tabTo(page, trigger);
+      await page.keyboard.press('Enter');
+      await expect(panel.getByRole('heading', { name: 'Como foi calculado' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+      await expectRing(trigger);
+    };
+    await signIn(page);
+
+    // List: the explainer of the equity, then the card.
+    await explain(page.getByRole('button', { name: 'Como foi calculado: Patrimônio somado' }));
+    await tabTo(page, page.getByRole('link', { name: 'Longo prazo', exact: true }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Longo prazo', level: 1 })).toBeVisible();
+
+    // Detail: the data table of a chart, the allocation by sector, and a closed position, whose ticker opens its page.
+    const equity = equityBlock(page);
+    await tabTo(page, equity.getByRole('button', { name: 'Ver tabela de dados' }));
+    await page.keyboard.press('Enter');
+    await expect(equity.getByRole('table')).toBeVisible();
+    await expectRing(equity.getByRole('button', { name: 'Ocultar tabela de dados' }));
+    await tabTo(page, page.getByRole('button', { name: 'Por setor' }));
+    await page.keyboard.press(' ');
+    await expect(page.getByRole('heading', { name: 'Alocação por setor' })).toBeVisible();
+    await tabTo(page, page.getByRole('button', { name: 'Posições encerradas' }));
+    await page.keyboard.press('Enter');
+    await tabTo(page, page.getByRole('link', { name: 'WEGE3', exact: true }));
+    await page.keyboard.press('Enter');
+
+    // Asset page: the explainer of the day, a period of each chart.
+    await expect(page.getByRole('heading', { name: 'WEGE3', level: 1 })).toBeVisible();
+    await explain(page.getByRole('button', { name: 'Como foi calculado: Variação no dia' }));
+    for (const [group, period] of [
+      ['Período da cotação', '6M'],
+      ['Período da rentabilidade', '6 meses'],
+    ]) {
+      const chip = page.getByRole('group', { name: group }).getByRole('button', { name: period });
+      await tabTo(page, chip);
+      await page.keyboard.press(' ');
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await expectRing(chip);
+    }
+  });
+}
