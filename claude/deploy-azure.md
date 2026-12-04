@@ -2,6 +2,8 @@
 
 **Situação:** aprovado pelo usuário em 04/12/2026 (D70). Plano de implementação em `claude/deploy-azure-plano.md`.
 
+**Publicado em 04/12/2026:** https://carteira-b3-2026.chilecentral.cloudapp.azure.com (VM B2ats v2, região Chile Central).
+
 ## Objetivo
 Ter o sistema num endereço público com HTTPS, sem custo, para apresentar em 09/12 e continuar usando depois.
 
@@ -63,14 +65,16 @@ O crédito cobre os 12 meses. Se a assinatura for esquecida, a Azure a desativa;
 Com o site no ar, os picos somam menos de 600 MB, sem contar o Caddy e o Linux. Cabe em 1 GB, com pouca folga. Com a API limitada a 180 MB, os 20 logins simultâneos a derrubaram. Por isso:
 - a VM tem 2 GB de swap, e a API não tem limite próprio de memória;
 - as imagens são compiladas no PC e enviadas prontas, porque compilar na VM gastaria memória demais;
-- o teste de 07/12 repete os 20 logins na VM, que tem CPU mais fraca que a do PC.
+- o zswap comprime a memória antes de mandá-la ao disco.
+
+**Na VM (04/12):** 20 logins juntos e 30 acessos simultâneos por 40 s, logo depois de reiniciar a API. Sem o zswap, 7 a 24 respostas deram erro 500, com a VM parada esperando o disco; com ele, nenhuma em 1.405.
 
 ## Riscos
 | Risco | O que fazer |
 |---|---|
 | A conta de estudante só libera algumas regiões, que variam por conta | Conferir a lista antes de criar a VM; qualquer região liberada com a B2ats v2 ou a B1s serve |
 | A B3 recusar downloads vindos do servidor | Testar no primeiro dia; se recusar, baixar no PC e carregar com `ingest:quotes --file` |
-| O Let's Encrypt recusar o certificado: o limite semanal do domínio da Azure é dividido com outros clientes | Subir o site até 05/12 para descobrir cedo; se recusar, usar um endereço grátis do DuckDNS, que tem limite próprio |
+| O Let's Encrypt recusar a renovação do certificado (emitido em 04/12): o limite semanal do domínio da Azure é dividido com outros clientes | O Caddy tenta renovar semanas antes de vencer; se não conseguir, usar um endereço grátis do DuckDNS, que tem limite próprio |
 | A memória não bastar na VM | Passar para a B2s (4 GB) só até a apresentação, com o crédito |
 | Alguma etapa não funcionar a tempo | Decidir na noite de 07/12: sem o roteiro completo passando no endereço público, apresentar no ambiente local |
 

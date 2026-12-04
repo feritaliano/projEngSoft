@@ -20,6 +20,9 @@ if [ ! -f /swapfile ]; then
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
   sudo swapon -a
 fi
+# zswap comprime a memória antes de mandá-la ao disco, que é lento: sem ele, uma rajada de acessos dava erro 500.
+echo 'w /sys/module/zswap/parameters/enabled - - - - 1' | sudo tee /etc/tmpfiles.d/zswap.conf >/dev/null
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/zswap.conf
 
 mkdir -p ~/carteira/data/raw
 cd ~/carteira
