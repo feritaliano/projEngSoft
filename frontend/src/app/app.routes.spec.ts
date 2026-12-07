@@ -30,6 +30,10 @@ describe('app routes', () => {
     ['**', NotFoundPage, false],
   ];
 
+  it('lists every route that loads a page, so a new one must state its guard here', () => {
+    expect([...routes, ...shellChildren].filter((r) => r.loadComponent)).toHaveLength(pages.length);
+  });
+
   it.each(pages)(
     '/%s loads its page, with a title and the guard when signed-in only',
     async (path, page, guarded) => {
